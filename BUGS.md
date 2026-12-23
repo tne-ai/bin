@@ -8,7 +8,7 @@ Remove the workaround entry when the upstream issue is closed.
 ## [OPEN] Claude Code Action — Bun tsconfig fd-4 crash
 
 **Workaround**: `continue-on-error: true` on both Claude Action steps
-**Files**: `.github/workflows/claude-review.yml`, `.github/workflows/claude-security.yml`
+**Files**: `.github/workflows/claude-review.yml.disabled`, `.github/workflows/claude-security.yml.disabled` (disabled; the workaround applies when re-enabled)
 **Introduced**: bin PR #196 (2026-07-17)
 
 **Symptom**: The `review` and `security` GitHub Actions checks fail with:

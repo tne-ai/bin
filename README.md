@@ -990,11 +990,11 @@ To assign Claude to an issue:
 
 ### Workflow Configuration
 
-The Claude Actions are configured through GitHub Actions workflows in `.github/workflows/`:
-
-- `claude.yml` - Main workflow for @claude mentions and assignments
-
-These workflows use the official `anthropics/claude-code-action` and require an `ANTHROPIC_API_KEY` secret to be configured in your repository settings.
+The Claude Actions ship disabled as `.github/workflows/claude*.yml.disabled`
+(`claude.yml` for @claude mentions and assignments, plus review, security and triage).
+Code review runs in-session via `p-cto-dev50-code-review`. To enable one, rename it
+back to `.yml`; it then uses the official `anthropics/claude-code-action` and needs a
+`CLAUDE_CODE_OAUTH_TOKEN` secret in your repository settings.
 
 ## Services start only via `compass.sh`
 
