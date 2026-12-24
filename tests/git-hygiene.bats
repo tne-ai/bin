@@ -66,13 +66,13 @@ EOF
 @test "git-hygiene pointers summary hides commit lines unless -v" {
 	cat >"$STUB/bump-submodule-pointers.sh" <<'EOS'
 #!/usr/bin/env bash
-printf 'DRY RUN\nlib (lib) aaaa1111..bbbb2222 (2 commits)\n    bbbb222 feat: x\n    cccc333 fix: y\n'
+printf 'DRY RUN\nlib (lib) aaaa1111..bbbb2222 (2 commits)\n    bbbb222 feat: x\n    cccc333 fix: y\nsys (sys/x) aaaa1111..bbbb2222 ( commits)\n'
 EOS
 	chmod +x "$STUB/bump-submodule-pointers.sh"
 	cp "$SRC_DIR/git-hygiene.sh" "$STUB/git-hygiene.sh"
 	run "$STUB/git-hygiene.sh" -n pointers
 	[[ "$output" == *"lib (lib)"* ]]
-	[[ "$output" == *"1 submodule pointers behind"* ]]
+	[[ "$output" == *"2 submodule pointers behind"* ]]
 	run ! grep -q 'feat: x' <<<"$output"
 	run "$STUB/git-hygiene.sh" -n -v pointers
 	[[ "$output" == *"feat: x"* ]]

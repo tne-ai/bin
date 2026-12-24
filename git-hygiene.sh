@@ -154,7 +154,7 @@ step_pointers() {
 	fi
 	# one line per behind submodule, then a count; -v shows every commit
 	"$SCRIPT_DIR/bump-submodule-pointers.sh" "${flag[@]}" -C "$ROOT" |
-		awk '/^[^ ].* \([0-9]+ commits?\)$/ { n++ } /^[^ ]/ { print } END { print n+0 " submodule pointers behind (-v lists commits)" }'
+		awk '/^[^ ].* [0-9a-f]+\.\.[0-9a-f]+ \(/ { n++ } /^[^ ]/ { print } END { print n+0 " submodule pointers behind (-v lists commits)" }'
 }
 
 for s in "${STEPS[@]}"; do
