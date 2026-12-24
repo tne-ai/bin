@@ -277,10 +277,6 @@ Aggregates user public keys to grant access to agent accounts.
 
 Deletes a Google Workspace user and archives their data.
 
-### `dependabot-merge.sh`
-
-Merges open Dependabot PRs by semver policy (`-p patch|minor`, majors never). Serial `update-branch` then squash auto-merge; dry run by default, `-f` applies. No admin, bypass or force-push.
-
 ### `disk-info.sh`
 
 Displays detailed information about connected storage devices.
@@ -433,6 +429,10 @@ The old names, including all symlink aliases, were removed with no shims.
 | `git-submodule-pre-commit.sh`                             | `git-submodule.sh hooks`   |
 | `git-submodule-fork-init.sh`, `-upstream-install.sh`      | `git-submodule.sh add`     |
 | `git-submodule-rm.sh`                                     | `git-submodule.sh rm`      |
+
+### `github-sweep.sh`
+
+Sweeps GitHub repos. `-o branches` deletes merged remote branches and reports stale ones; `-o prs` closes Dependabot PRs older than `-p` days and merges the rest by semver policy (`-m patch|minor`, majors never). Dry run by default, `-f` applies. No admin, bypass or force-push.
 
 ### `hashdeep-audit.sh`
 

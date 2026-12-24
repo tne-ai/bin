@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# git-hygiene.bats -- dependabot-merge.sh policy and git-hygiene.sh dry-run, with gh stubbed (CI-safe)
+# git-hygiene.bats -- github-sweep.sh policy and git-hygiene.sh dry-run, with gh stubbed (CI-safe)
 
 bats_require_minimum_version 1.5.0
 
@@ -24,27 +24,27 @@ EOF
 }
 
 @test "both scripts print help" {
-	run "$SRC_DIR/dependabot-merge.sh" -h
+	run "$SRC_DIR/github-sweep.sh" -h
 	[ "$status" -eq 0 ]
 	run "$SRC_DIR/git-hygiene.sh" -h
 	[ "$status" -eq 0 ]
 }
 
-@test "dependabot-merge dry run merges nothing" {
-	run "$SRC_DIR/dependabot-merge.sh" -n org/r
+@test "github-sweep prs dry run merges nothing" {
+	run "$SRC_DIR/github-sweep.sh" -n org/r
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"would merge #1 (patch)"* ]]
 	run ! grep -q 'pr merge' "$LOG"
 }
 
-@test "dependabot-merge skips majors and failing checks" {
-	run "$SRC_DIR/dependabot-merge.sh" -n org/r
+@test "github-sweep prs skips majors and failing checks" {
+	run "$SRC_DIR/github-sweep.sh" -n org/r
 	[[ "$output" == *"skip #3 (major)"* ]]
 	[[ "$output" == *"skip #4 (failing checks)"* ]]
 }
 
-@test "dependabot-merge -f queues squash auto-merge, never admin" {
-	run "$SRC_DIR/dependabot-merge.sh" -f org/r
+@test "github-sweep prs -f queues squash auto-merge, never admin" {
+	run "$SRC_DIR/github-sweep.sh" -f org/r
 	[ "$status" -eq 0 ]
 	grep -q 'pr merge 1 --repo org/r --auto --squash' "$LOG"
 	grep -q 'pr merge 2 --repo org/r --auto --squash' "$LOG"
@@ -53,8 +53,8 @@ EOF
 	run ! grep -q -- '--force' "$LOG"
 }
 
-@test "dependabot-merge patch policy skips minor" {
-	run "$SRC_DIR/dependabot-merge.sh" -n -p patch org/r
+@test "github-sweep prs patch policy skips minor" {
+	run "$SRC_DIR/github-sweep.sh" -n -m patch org/r
 	[[ "$output" == *"skip #2 (minor)"* ]]
 }
 
@@ -78,7 +78,7 @@ EOS
 	[[ "$output" == *"feat: x"* ]]
 }
 
-@test "branch-sweep dry run deletes and closes nothing" {
+@test "github-sweep branches dry run deletes and closes nothing" {
 	cat >"$STUB/gh" <<EOS
 #!/usr/bin/env bash
 echo "\$*" >>"$LOG"
@@ -90,13 +90,13 @@ esac
 case "\$*" in *compare*) echo 0 ;; esac
 exit 0
 EOS
-	run "$SRC_DIR/branch-sweep.sh" -n org/r
+	run "$SRC_DIR/github-sweep.sh" -n -o branches org/r
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"would delete merged branch merged-b"* ]]
 	run ! grep -q 'DELETE\|pr close' "$LOG"
 }
 
-@test "branch-sweep rejects non-numeric days" {
-	run "$SRC_DIR/branch-sweep.sh" -s abc org/r
+@test "github-sweep branches rejects non-numeric days" {
+	run "$SRC_DIR/github-sweep.sh" -s abc org/r
 	[ "$status" -eq 2 ]
 }

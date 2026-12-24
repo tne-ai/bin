@@ -11,11 +11,11 @@
 ##   step  any of: submodules precommit dependabot baseline pointers branches (default: all, in that order)
 ##
 ## A thin orchestrator (r-cto-dev174): it composes git-submodule.sh,
-## dependabot-merge.sh and bump-submodule-pointers.sh and adds the two missing
+## github-sweep.sh and bump-submodule-pointers.sh and adds the two missing
 ## pieces, a pre-commit autoupdate and a baseline refresh. Scope is org-owned
 ## repos only (HYGIENE_ORGS, default "tne-ai richtong"); upstream forks are skipped.
 ## Every change goes through a throwaway worktree off origin/main and a PR.
-## The branches step (branch-sweep.sh) deletes merged remote branches and closes
+## The branches step (github-sweep.sh) deletes merged remote branches and closes
 ## stale Dependabot PRs with -f; it only reports unmerged stale branches.
 ## It never pushes to main, never uses --admin, bypass variables or force-push.
 ## Idempotent: with nothing to do each step prints "clean".
@@ -135,7 +135,7 @@ step_dependabot() {
 	local slugs=() path slug flag=-n
 	while read -r path slug; do slugs+=("$slug"); done < <(owned_repos)
 	$APPLY && flag=-f
-	"$SCRIPT_DIR/dependabot-merge.sh" "$flag" "${slugs[@]}"
+	"$SCRIPT_DIR/github-sweep.sh" -o prs "$flag" "${slugs[@]}"
 }
 
 step_baseline() {
@@ -164,7 +164,7 @@ step_branches() {
 	local slugs=() path slug sweep_mode=-n
 	while read -r path slug; do slugs+=("$slug"); done < <(owned_repos)
 	$APPLY && sweep_mode=-f
-	"$SCRIPT_DIR/branch-sweep.sh" "$sweep_mode" "${slugs[@]}"
+	"$SCRIPT_DIR/github-sweep.sh" -o branches "$sweep_mode" "${slugs[@]}"
 }
 
 for s in "${STEPS[@]}"; do
