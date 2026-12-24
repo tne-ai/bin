@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-## git-hygiene.sh -- keep the whole repo tree clean: submodules, pre-commit, dependabot, baseline, pointers
+## git-hygiene.sh -- keep the whole repo tree clean: submodules, pre-commit, dependabot, baseline, pointers, branches
 ##
 ## usage: git-hygiene.sh [-h] [-d] [-v] [-n] [-f] [-C umbrella] [step...]
 ##   -h  print this help
@@ -8,13 +8,15 @@
 ##   -n  dry run: report only (this is the DEFAULT)
 ##   -f  apply: open PRs, queue merges
 ##   -C  umbrella repo (default: the repo containing the current directory)
-##   step  any of: submodules precommit dependabot baseline pointers (default: all, in that order)
+##   step  any of: submodules precommit dependabot baseline pointers branches (default: all, in that order)
 ##
 ## A thin orchestrator (r-cto-dev174): it composes git-submodule.sh,
-## dependabot-merge.sh and bump-submodule-pointers.sh and adds the two missing
+## github-sweep.sh and bump-submodule-pointers.sh and adds the two missing
 ## pieces, a pre-commit autoupdate and a baseline refresh. Scope is org-owned
 ## repos only (HYGIENE_ORGS, default "tne-ai richtong"); upstream forks are skipped.
 ## Every change goes through a throwaway worktree off origin/main and a PR.
+## The branches step (github-sweep.sh) deletes merged remote branches and closes
+## stale Dependabot PRs with -f; it only reports unmerged stale branches.
 ## It never pushes to main, never uses --admin, bypass variables or force-push.
 ## Idempotent: with nothing to do each step prints "clean".
 set -ueo pipefail
@@ -48,7 +50,7 @@ while getopts "hdvnfC:" opt; do
 done
 shift $((OPTIND - 1))
 STEPS=("$@")
-[[ ${#STEPS[@]} -gt 0 ]] || STEPS=(submodules precommit dependabot baseline pointers)
+[[ ${#STEPS[@]} -gt 0 ]] || STEPS=(submodules precommit dependabot baseline pointers branches)
 
 say() { printf '%s\n' "$*" >&2; }
 die() {
@@ -133,7 +135,7 @@ step_dependabot() {
 	local slugs=() path slug flag=-n
 	while read -r path slug; do slugs+=("$slug"); done < <(owned_repos)
 	$APPLY && flag=-f
-	"$SCRIPT_DIR/dependabot-merge.sh" "$flag" "${slugs[@]}"
+	"$SCRIPT_DIR/github-sweep.sh" -o prs "$flag" "${slugs[@]}"
 }
 
 step_baseline() {
@@ -157,8 +159,16 @@ step_pointers() {
 		awk '/^[^ ].* [0-9a-f]+\.\.[0-9a-f]+ \(/ { n++ } /^[^ ]/ { print } END { print n+0 " submodule pointers behind (-v lists commits)" }'
 }
 
+# branches: delete merged remote branches, report stale ones, close stale Dependabot PRs
+step_branches() {
+	local slugs=() path slug sweep_mode=-n
+	while read -r path slug; do slugs+=("$slug"); done < <(owned_repos)
+	$APPLY && sweep_mode=-f
+	"$SCRIPT_DIR/github-sweep.sh" -o branches "$sweep_mode" "${slugs[@]}"
+}
+
 for s in "${STEPS[@]}"; do
-	case "$s" in submodules | precommit | dependabot | baseline | pointers) ;; *) die "unknown step: $s" ;; esac
+	case "$s" in submodules | precommit | dependabot | baseline | pointers | branches) ;; *) die "unknown step: $s" ;; esac
 	say "== $s"
 	"step_$s"
 done
