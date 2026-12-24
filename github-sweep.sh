@@ -14,8 +14,11 @@
 ##
 ## branches: per remote branch (default branch, gh-pages and branches with an
 ##   open PR are skipped)
-##     DELETE  zero commits ahead, or its PR is already merged (-f deletes it)
-##     STALE   unmerged and untouched past -s days (report only, never deleted)
+##     DELETE  its tip is the head of a merged PR, or of a PR closed unmerged (the
+##             commits stay at refs/pull/N/head, verified first), or it is zero
+##             commits ahead (-f deletes it)
+##     REVIEW  has commits after its PR closed or merged (report only)
+##     STALE   no PR, unmerged, untouched past -s days (report only, never deleted)
 ##     KEEP    anything else
 ## prs: per open Dependabot PR
 ##     CLOSE   older than -p days (-f closes it; Dependabot reopens a fresh one)
@@ -89,37 +92,65 @@ age_days() {
 	echo $(((now - t0) / 86400))
 }
 
+# delete_branch SLUG BRANCH WHY -- delete a remote branch only with -f
+delete_branch() {
+	if $APPLY; then
+		gh api -X DELETE "repos/$1/git/refs/heads/$2" >/dev/null && say "  $1: deleted $2 ($3)"
+	else
+		say "  $1: would delete $2 ($3)"
+	fi
+}
+
 sweep_branches() {
-	local slug="$1" default b ahead merged age open delete=0 stale=0 keep=0
+	local slug="$1" default prs b sha state num oid ahead age delete=0 review=0 stale=0 keep=0 line
 	default=$(gh api "repos/$slug" --jq .default_branch) || return 0
-	while read -r b; do
+	# one call for every PR: branch, state, number, head sha
+	prs=$(gh pr list --repo "$slug" --state all --limit 3000 \
+		--json headRefName,state,number,headRefOid --jq '.[]|[.headRefName,.state,.number,.headRefOid]|@tsv')
+	while IFS=$'\t' read -r b sha; do
 		[[ "$b" == "$default" || "$b" == gh-pages ]] && continue
-		open=$(gh pr list --repo "$slug" --head "$b" --state open --json number --jq length)
-		[[ "$open" -gt 0 ]] && {
+		if awk -F'\t' -v b="$b" '$1==b && $2=="OPEN"{f=1} END{exit !f}' <<<"$prs"; then
 			keep=$((keep + 1))
 			continue
-		}
-		ahead=$(gh api "repos/$slug/compare/$default...$b" --jq .ahead_by 2>/dev/null || echo 1)
-		merged=$(gh pr list --repo "$slug" --head "$b" --state merged --json number --jq length)
-		if [[ "$ahead" -eq 0 || "$merged" -gt 0 ]]; then
-			delete=$((delete + 1))
-			if $APPLY; then
-				gh api -X DELETE "repos/$slug/git/refs/heads/$b" >/dev/null && say "  $slug: deleted merged branch $b"
-			else
-				say "  $slug: would delete merged branch $b"
+		fi
+		# a PR whose head is exactly this branch tip: merged (squash leaves the branch) or closed
+		line=$(awk -F'\t' -v b="$b" -v s="$sha" '$1==b && $4==s{print $2"\t"$3; exit}' <<<"$prs")
+		if [[ -n "$line" ]]; then
+			IFS=$'\t' read -r state num <<<"$line"
+			if [[ "$state" == MERGED ]]; then
+				delete=$((delete + 1))
+				delete_branch "$slug" "$b" "merged in #$num"
+				continue
 			fi
+			# closed unmerged: GitHub keeps the commits at refs/pull/N/head, so nothing is lost
+			oid=$(gh api "repos/$slug/git/ref/pull/$num/head" --jq .object.sha 2>/dev/null || true)
+			if [[ "$oid" == "$sha" ]]; then
+				delete=$((delete + 1))
+				delete_branch "$slug" "$b" "PR #$num closed, kept at refs/pull/$num/head"
+				continue
+			fi
+		fi
+		ahead=$(gh api "repos/$slug/compare/$default...$b" --jq .ahead_by 2>/dev/null || echo 1)
+		if [[ "$ahead" -eq 0 ]]; then
+			delete=$((delete + 1))
+			delete_branch "$slug" "$b" "zero commits ahead"
+			continue
+		fi
+		if awk -F'\t' -v b="$b" '$1==b{f=1} END{exit !f}' <<<"$prs"; then
+			review=$((review + 1))
+			say "  $slug: REVIEW $b (commits after its PR closed or merged, report only)"
 			continue
 		fi
 		age=$(age_days "$(gh api "repos/$slug/commits/$b" --jq .commit.committer.date)")
 		if [[ "$age" -ge "$STALE_DAYS" ]]; then
 			stale=$((stale + 1))
-			say "  $slug: STALE $b (${age}d, $ahead ahead, report only)"
+			say "  $slug: STALE $b (${age}d, $ahead ahead, no PR, report only)"
 		else
 			keep=$((keep + 1))
 			log "  $slug: keep $b (${age}d, $ahead ahead)"
 		fi
-	done < <(gh api --paginate "repos/$slug/branches" --jq '.[].name')
-	say "  $slug: branches: $delete merged, $stale stale, $keep kept"
+	done < <(gh api --paginate "repos/$slug/branches" --jq '.[]|[.name,.commit.sha]|@tsv')
+	say "  $slug: branches: $delete deletable, $review review, $stale stale, $keep kept"
 }
 
 # bump_kind TITLE -> patch|minor|major|unknown, from "from X to Y" in the title

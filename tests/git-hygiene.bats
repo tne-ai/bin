@@ -78,21 +78,26 @@ EOS
 	[[ "$output" == *"feat: x"* ]]
 }
 
-@test "github-sweep branches dry run deletes and closes nothing" {
+@test "github-sweep branches deletes merged and closed-with-pull-ref, reports the rest" {
 	cat >"$STUB/gh" <<EOS
 #!/usr/bin/env bash
 echo "\$*" >>"$LOG"
-case "\$1 \$2" in
-"api repos/org/r") echo main ;;
-"api --paginate") printf 'main\nmerged-b\n' ;;
-"pr list") echo 0 ;;
+case "\$*" in
+"api repos/org/r --jq .default_branch") echo main ;;
+"api --paginate repos/org/r/branches"*) printf 'main\tm0\nmerged-b\ts1\nclosed-ok\ts2\nclosed-gone\ts3\nlater\ts5\n' ;;
+"pr list"*) printf 'merged-b\tMERGED\t5\ts1\nclosed-ok\tCLOSED\t7\ts2\nclosed-gone\tCLOSED\t8\ts3\nlater\tCLOSED\t9\told\n' ;;
+"api repos/org/r/git/ref/pull/7/head"*) echo s2 ;;
+"api repos/org/r/git/ref/pull/8/head"*) echo other ;;
+*compare*) echo 3 ;;
 esac
-case "\$*" in *compare*) echo 0 ;; esac
 exit 0
 EOS
 	run "$SRC_DIR/github-sweep.sh" -n -o branches org/r
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"would delete merged branch merged-b"* ]]
+	[[ "$output" == *"would delete merged-b (merged in #5)"* ]]
+	[[ "$output" == *"would delete closed-ok (PR #7 closed, kept at refs/pull/7/head)"* ]]
+	[[ "$output" != *"would delete closed-gone"* ]]
+	[[ "$output" == *"REVIEW later"* ]]
 	run ! grep -q 'DELETE\|pr close' "$LOG"
 }
 
