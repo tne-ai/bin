@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+## repo-hygiene.sh -- keep the whole repo tree clean: submodules, pre-commit, dependabot, baseline, pointers
+##
+## usage: repo-hygiene.sh [-h] [-d] [-v] [-n] [-f] [-C umbrella] [step...]
+##   -h  print this help
+##   -d  debug (set -x)
+##   -v  verbose
+##   -n  dry run: report only (this is the DEFAULT)
+##   -f  apply: open PRs, queue merges
+##   -C  umbrella repo (default: the repo containing the current directory)
+##   step  any of: submodules precommit dependabot baseline pointers (default: all, in that order)
+##
+## A thin orchestrator (r-cto-dev174): it composes git-submodule.sh,
+## dependabot-merge.sh and bump-submodule-pointers.sh and adds the two missing
+## pieces, a pre-commit autoupdate and a baseline refresh. Scope is org-owned
+## repos only (HYGIENE_ORGS, default "tne-ai richtong"); upstream forks are skipped.
+## Every change goes through a throwaway worktree off origin/main and a PR.
+## It never pushes to main, never uses --admin, bypass variables or force-push.
+## Idempotent: with nothing to do each step prints "clean".
+set -ueo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APPLY=false
+UMBRELLA="."
+ORGS="${HYGIENE_ORGS:-tne-ai richtong}"
+
+usage() {
+	sed -n 's/^## \{0,1\}//p' "${BASH_SOURCE[0]}" | sed -n '1,/^$/p;/^usage/,/^$/p' | head -30
+}
+
+while getopts "hdvnfC:" opt; do
+	case "$opt" in
+	h)
+		usage
+		exit 0
+		;;
+	d) set -x ;;
+	v) ;; # accepted for the standard flag set
+	n) APPLY=false ;;
+	f) APPLY=true ;;
+	C) UMBRELLA="$OPTARG" ;;
+	*)
+		usage >&2
+		exit 2
+		;;
+	esac
+done
+shift $((OPTIND - 1))
+STEPS=("$@")
+[[ ${#STEPS[@]} -gt 0 ]] || STEPS=(submodules precommit dependabot baseline pointers)
+
+say() { printf '%s\n' "$*" >&2; }
+die() {
+	printf 'error: %s\n' "$*" >&2
+	exit 1
+}
+ROOT="$(git -C "$UMBRELLA" rev-parse --show-toplevel 2>/dev/null)" || die "not a git repository: $UMBRELLA"
+
+# owned_repos -> "path slug" lines for the umbrella and each org-owned submodule
+owned_repos() {
+	local slug org path name url key
+	slug=$(git -C "$ROOT" remote get-url origin | sed 's|.*github.com[:/]||;s|\.git$||')
+	printf '%s %s\n' "$ROOT" "$slug"
+	[[ -f "$ROOT/.gitmodules" ]] || return 0
+	git -C "$ROOT" config -f .gitmodules --get-regexp 'submodule\..*\.url' | while read -r key url; do
+		name="${key#submodule.}"
+		name="${name%.url}"
+		path=$(git -C "$ROOT" config -f .gitmodules --get "submodule.$name.path")
+		slug=$(sed 's|.*github.com[:/]||;s|\.git$||' <<<"$url")
+		for org in $ORGS; do
+			[[ "$slug" == "$org/"* ]] && printf '%s %s\n' "$ROOT/$path" "$slug"
+		done
+	done
+}
+
+# pr_via_worktree PATH SLUG BRANCH TITLE CMD...  -- run CMD in a worktree off origin/main; PR if it changed anything
+pr_via_worktree() {
+	local path="$1" slug="$2" branch="$3" title="$4"
+	shift 4
+	git -C "$path" fetch -q origin 2>/dev/null || {
+		say "  $slug: fetch failed, skipped"
+		return 0
+	}
+	if ! $APPLY; then
+		say "  $slug: would run '$*' and open PR: $title"
+		return 0
+	fi
+	local base wt
+	base=$(git -C "$path" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)
+	wt=$(mktemp -d)
+	rmdir "$wt"
+	git -C "$path" worktree add -q -b "$branch" "$wt" "$base" 2>/dev/null || {
+		say "  $slug: branch $branch exists, skipped"
+		return 0
+	}
+	(
+		cd "$wt"
+		"$@" >/dev/null 2>&1 || true
+		if git diff --quiet; then
+			say "  $slug: clean"
+		else
+			git add -A
+			git commit -q -m "$title" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>" &&
+				git push -q origin "$branch" &&
+				gh pr create --repo "$slug" --head "$branch" --title "$title" \
+					--body "Automated hygiene by repo-hygiene.sh." >/dev/null &&
+				say "  $slug: opened PR: $title"
+		fi
+	) || say "  $slug: step failed (continuing)"
+	git -C "$path" worktree remove --force "$wt" >/dev/null 2>&1 || true
+	git -C "$path" branch -D "$branch" >/dev/null 2>&1 || true
+}
+
+step_submodules() {
+	$APPLY || {
+		say "  would run: git-submodule.sh pull -R, fix"
+		return 0
+	}
+	(cd "$ROOT" && "$SCRIPT_DIR/git-submodule.sh" pull -R && "$SCRIPT_DIR/git-submodule.sh" fix)
+}
+
+step_precommit() {
+	local path slug
+	while read -r path slug; do
+		[[ -f "$path/.pre-commit-config.yaml" ]] || continue
+		pr_via_worktree "$path" "$slug" "chore/precommit-autoupdate-$(date +%Y%m%d)" \
+			"chore(deps): pre-commit autoupdate" pre-commit autoupdate --freeze
+	done < <(owned_repos)
+}
+
+step_dependabot() {
+	local slugs=() path slug flag=-n
+	while read -r path slug; do slugs+=("$slug"); done < <(owned_repos)
+	$APPLY && flag=-f
+	"$SCRIPT_DIR/dependabot-merge.sh" "$flag" "${slugs[@]}"
+}
+
+step_baseline() {
+	local path slug
+	while read -r path slug; do
+		make -C "$path" -n install-repo >/dev/null 2>&1 || continue
+		pr_via_worktree "$path" "$slug" "chore/baseline-refresh-$(date +%Y%m%d)" \
+			"chore(baseline): refresh lib baseline" make install-repo
+	done < <(owned_repos)
+}
+
+step_pointers() {
+	local flag=()
+	$APPLY && flag=(-y)
+	"$SCRIPT_DIR/bump-submodule-pointers.sh" "${flag[@]}" -C "$ROOT"
+}
+
+for s in "${STEPS[@]}"; do
+	case "$s" in submodules | precommit | dependabot | baseline | pointers) ;; *) die "unknown step: $s" ;; esac
+	say "== $s"
+	"step_$s"
+done
