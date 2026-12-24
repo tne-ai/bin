@@ -1,0 +1,64 @@
+#!/usr/bin/env bats
+# repo-hygiene.bats -- dependabot-merge.sh policy and repo-hygiene.sh dry-run, with gh stubbed (CI-safe)
+
+bats_require_minimum_version 1.5.0
+
+SRC_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
+
+setup() {
+	STUB="$BATS_TEST_TMPDIR/bin"
+	LOG="$BATS_TEST_TMPDIR/gh.log"
+	mkdir -p "$STUB"
+	: >"$LOG"
+	cat >"$STUB/gh" <<EOF
+#!/usr/bin/env bash
+echo "\$*" >>"$LOG"
+case "\$1 \$2" in
+"pr list") printf '1\tchore(deps): bump a from 1.0.1 to 1.0.2\n2\tchore(deps): bump b from 1.0.0 to 1.1.0\n3\tchore(deps): bump c from 1.9.0 to 2.0.0\n4\tchore(deps): bump d from 1.0.0 to 1.0.1\n' ;;
+"pr view") if [ "\$3" = 4 ]; then echo 1; else echo 0; fi ;;
+esac
+exit 0
+EOF
+	chmod +x "$STUB/gh"
+	export PATH="$STUB:$PATH"
+}
+
+@test "both scripts print help" {
+	run "$SRC_DIR/dependabot-merge.sh" -h
+	[ "$status" -eq 0 ]
+	run "$SRC_DIR/repo-hygiene.sh" -h
+	[ "$status" -eq 0 ]
+}
+
+@test "dependabot-merge dry run merges nothing" {
+	run "$SRC_DIR/dependabot-merge.sh" -n org/r
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"would merge #1 (patch)"* ]]
+	run ! grep -q 'pr merge' "$LOG"
+}
+
+@test "dependabot-merge skips majors and failing checks" {
+	run "$SRC_DIR/dependabot-merge.sh" -n org/r
+	[[ "$output" == *"skip #3 (major)"* ]]
+	[[ "$output" == *"skip #4 (failing checks)"* ]]
+}
+
+@test "dependabot-merge -f queues squash auto-merge, never admin" {
+	run "$SRC_DIR/dependabot-merge.sh" -f org/r
+	[ "$status" -eq 0 ]
+	grep -q 'pr merge 1 --repo org/r --auto --squash' "$LOG"
+	grep -q 'pr merge 2 --repo org/r --auto --squash' "$LOG"
+	run ! grep -q 'pr merge 3' "$LOG"
+	run ! grep -q -- '--admin' "$LOG"
+	run ! grep -q -- '--force' "$LOG"
+}
+
+@test "dependabot-merge patch policy skips minor" {
+	run "$SRC_DIR/dependabot-merge.sh" -n -p patch org/r
+	[[ "$output" == *"skip #2 (minor)"* ]]
+}
+
+@test "repo-hygiene rejects an unknown step" {
+	run "$SRC_DIR/repo-hygiene.sh" bogus
+	[ "$status" -ne 0 ]
+}
