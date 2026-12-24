@@ -4,7 +4,7 @@
 ## usage: git-hygiene.sh [-h] [-d] [-v] [-n] [-f] [-C umbrella] [step...]
 ##   -h  print this help
 ##   -d  debug (set -x)
-##   -v  verbose
+##   -v  verbose (pointers: list every commit)
 ##   -n  dry run: report only (this is the DEFAULT)
 ##   -f  apply: open PRs, queue merges
 ##   -C  umbrella repo (default: the repo containing the current directory)
@@ -21,6 +21,7 @@ set -ueo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APPLY=false
+VERBOSE=false
 UMBRELLA="."
 ORGS="${HYGIENE_ORGS:-tne-ai richtong}"
 
@@ -35,7 +36,7 @@ while getopts "hdvnfC:" opt; do
 		exit 0
 		;;
 	d) set -x ;;
-	v) ;; # accepted for the standard flag set
+	v) VERBOSE=true ;;
 	n) APPLY=false ;;
 	f) APPLY=true ;;
 	C) UMBRELLA="$OPTARG" ;;
@@ -147,7 +148,13 @@ step_baseline() {
 step_pointers() {
 	local flag=()
 	$APPLY && flag=(-y)
-	"$SCRIPT_DIR/bump-submodule-pointers.sh" "${flag[@]}" -C "$ROOT"
+	if $VERBOSE; then
+		"$SCRIPT_DIR/bump-submodule-pointers.sh" "${flag[@]}" -C "$ROOT"
+		return
+	fi
+	# one line per behind submodule, then a count; -v shows every commit
+	"$SCRIPT_DIR/bump-submodule-pointers.sh" "${flag[@]}" -C "$ROOT" |
+		awk '/^[^ ].* [0-9a-f]+\.\.[0-9a-f]+ \(/ { n++ } /^[^ ]/ { print } END { print n+0 " submodule pointers behind (-v lists commits)" }'
 }
 
 for s in "${STEPS[@]}"; do
