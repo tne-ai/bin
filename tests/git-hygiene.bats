@@ -77,3 +77,26 @@ EOS
 	run "$STUB/git-hygiene.sh" -n -v pointers
 	[[ "$output" == *"feat: x"* ]]
 }
+
+@test "branch-sweep dry run deletes and closes nothing" {
+	cat >"$STUB/gh" <<EOS
+#!/usr/bin/env bash
+echo "\$*" >>"$LOG"
+case "\$1 \$2" in
+"api repos/org/r") echo main ;;
+"api --paginate") printf 'main\nmerged-b\n' ;;
+"pr list") echo 0 ;;
+esac
+case "\$*" in *compare*) echo 0 ;; esac
+exit 0
+EOS
+	run "$SRC_DIR/branch-sweep.sh" -n org/r
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"would delete merged branch merged-b"* ]]
+	run ! grep -q 'DELETE\|pr close' "$LOG"
+}
+
+@test "branch-sweep rejects non-numeric days" {
+	run "$SRC_DIR/branch-sweep.sh" -s abc org/r
+	[ "$status" -eq 2 ]
+}
