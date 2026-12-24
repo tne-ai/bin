@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# repo-hygiene.bats -- dependabot-merge.sh policy and repo-hygiene.sh dry-run, with gh stubbed (CI-safe)
+# git-hygiene.bats -- dependabot-merge.sh policy and git-hygiene.sh dry-run, with gh stubbed (CI-safe)
 
 bats_require_minimum_version 1.5.0
 
@@ -26,7 +26,7 @@ EOF
 @test "both scripts print help" {
 	run "$SRC_DIR/dependabot-merge.sh" -h
 	[ "$status" -eq 0 ]
-	run "$SRC_DIR/repo-hygiene.sh" -h
+	run "$SRC_DIR/git-hygiene.sh" -h
 	[ "$status" -eq 0 ]
 }
 
@@ -58,7 +58,7 @@ EOF
 	[[ "$output" == *"skip #2 (minor)"* ]]
 }
 
-@test "repo-hygiene rejects an unknown step" {
-	run "$SRC_DIR/repo-hygiene.sh" bogus
+@test "git-hygiene rejects an unknown step" {
+	run "$SRC_DIR/git-hygiene.sh" bogus
 	[ "$status" -ne 0 ]
 }
