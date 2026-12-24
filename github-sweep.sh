@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 ## github-sweep.sh -- sweep remote branches and Dependabot PRs on GitHub repos (r-cto-dev187)
 ##
-## usage: github-sweep.sh [-h] [-d] [-v] [-n] [-f] [-o part] [-s days] [-p days] [-m policy] owner/repo...
+## usage: github-sweep.sh [-h] [-d] [-v] [-n] [-f] [-o part] [-P author] [-s days] [-p days] [-m policy] owner/repo...
 ##   -h  print this help
 ##   -d  debug (set -x)
 ##   -v  verbose
 ##   -n  dry run: report only (this is the DEFAULT)
 ##   -f  apply: delete merged branches, close stale PRs, queue merges
 ##   -o  part: branches | prs | all (default all)
+##   -P  author regex: open a PR for each no-PR branch by that author (see below)
 ##   -s  days without a commit before a branch counts as STALE (default 90)
 ##   -p  days before an open Dependabot PR is closed as stale (default 30)
 ##   -m  merge policy: patch | minor (default) | none.  Majors never auto-merge.
@@ -20,6 +21,10 @@
 ##     REVIEW  has commits after its PR closed or merged (report only)
 ##     STALE   no PR, unmerged, untouched past -s days (report only, never deleted)
 ##     KEEP    anything else
+##   With -P 'regex', a no-PR branch whose last commit author matches gets a PR (-f
+##   opens it, others are never touched). It is DRAFT when it adds files the default
+##   branch lacks (owner decides), else it is opened and closed as superseded, so
+##   the commits stay at refs/pull/N/head and the next run deletes the branch.
 ## prs: per open Dependabot PR
 ##     CLOSE   older than -p days (-f closes it; Dependabot reopens a fresh one)
 ##     MERGE   within -m policy with no failing checks (-f updates the branch and
@@ -36,12 +41,13 @@ PART=all
 STALE_DAYS=90
 PR_DAYS=30
 POLICY=minor
+AUTHOR=
 
 usage() {
 	sed -n 's/^## \{0,1\}//p' "${BASH_SOURCE[0]}" | sed -n '1,/^$/p;/^usage/,/^$/p' | head -30
 }
 
-while getopts "hdvnfo:s:p:m:" opt; do
+while getopts "hdvnfo:P:s:p:m:" opt; do
 	case "$opt" in
 	h)
 		usage
@@ -52,6 +58,7 @@ while getopts "hdvnfo:s:p:m:" opt; do
 	n) APPLY=false ;;
 	f) APPLY=true ;;
 	o) PART="$OPTARG" ;;
+	P) AUTHOR="$OPTARG" ;;
 	s) STALE_DAYS="$OPTARG" ;;
 	p) PR_DAYS="$OPTARG" ;;
 	m) POLICY="$OPTARG" ;;
@@ -101,6 +108,38 @@ delete_branch() {
 	fi
 }
 
+# pr_for_branch SLUG BRANCH DEFAULT AHEAD -- -P: give a no-PR branch a PR record.
+# Adds a file the default branch lacks, or touches over 100 files: draft PR for the owner.
+# Otherwise superseded: open and close at once (commits kept at refs/pull/N/head).
+pr_for_branch() {
+	local slug="$1" b="$2" default="$3" ahead="$4" files f missing=0 title body url
+	files=$(gh api "repos/$slug/compare/$default...$b" --jq '.files|length' 2>/dev/null || echo 999)
+	if [[ "$files" -gt 100 ]]; then
+		missing=1
+	else
+		while read -r f; do
+			[[ -n "$f" ]] || continue
+			gh api "repos/$slug/contents/$f?ref=$default" >/dev/null 2>&1 || {
+				missing=1
+				break
+			}
+		done < <(gh api "repos/$slug/compare/$default...$b" --jq '.files[]|select(.status=="added")|.filename' 2>/dev/null)
+	fi
+	title=$(gh api "repos/$slug/commits/$b" --jq '.commit.message|split("\n")[0]')
+	if [[ "$missing" -eq 1 ]]; then
+		say "  $slug: DRAFT PR for $b ($ahead ahead, adds files $default lacks)"
+		$APPLY || return 0
+		body="Opened by github-sweep.sh -P: $ahead commit(s) not in $default and files $default lacks. Owner decides: rebase and merge, or close (commits stay at refs/pull/N/head)."
+		gh pr create --repo "$slug" --head "$b" --base "$default" --draft --title "$title" --body "$body" >/dev/null
+	else
+		say "  $slug: SUPERSEDED $b ($ahead ahead, every added file is in $default)"
+		$APPLY || return 0
+		body="Opened by github-sweep.sh -P to give this branch a PR record. Every file it adds is already in $default. Closing; commits stay at refs/pull/N/head."
+		url=$(gh pr create --repo "$slug" --head "$b" --base "$default" --title "$title" --body "$body") &&
+			gh pr close "$url" --comment "Superseded: all content is in $default. Closed by github-sweep.sh -P." >/dev/null
+	fi
+}
+
 sweep_branches() {
 	local slug="$1" default prs b sha state num oid ahead age delete=0 review=0 stale=0 keep=0 line
 	default=$(gh api "repos/$slug" --jq .default_branch) || return 0
@@ -139,6 +178,10 @@ sweep_branches() {
 		if awk -F'\t' -v b="$b" '$1==b{f=1} END{exit !f}' <<<"$prs"; then
 			review=$((review + 1))
 			say "  $slug: REVIEW $b (commits after its PR closed or merged, report only)"
+			continue
+		fi
+		if [[ -n "$AUTHOR" && "$(gh api "repos/$slug/commits/$b" --jq .commit.author.name)" =~ ^($AUTHOR)$ ]]; then
+			pr_for_branch "$slug" "$b" "$default" "$ahead"
 			continue
 		fi
 		age=$(age_days "$(gh api "repos/$slug/commits/$b" --jq .commit.committer.date)")

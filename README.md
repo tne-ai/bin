@@ -432,7 +432,7 @@ The old names, including all symlink aliases, were removed with no shims.
 
 ### `github-sweep.sh`
 
-Sweeps GitHub repos. `-o branches` deletes merged remote branches and reports stale ones; `-o prs` closes Dependabot PRs older than `-p` days and merges the rest by semver policy (`-m patch|minor`, majors never). Dry run by default, `-f` applies. No admin, bypass or force-push.
+Sweeps GitHub repos. `-o branches` deletes branches whose commits are kept by a merged or closed PR and reports stale ones; `-P 'author regex'` gives each no-PR branch by that author a PR (draft when it adds files the default branch lacks, else opened and closed as superseded); `-o prs` closes Dependabot PRs older than `-p` days and merges the rest by semver policy (`-m patch|minor`, majors never). Dry run by default, `-f` applies. No admin, bypass or force-push.
 
 ### `hashdeep-audit.sh`
 

@@ -105,3 +105,40 @@ EOS
 	run "$SRC_DIR/github-sweep.sh" -s abc org/r
 	[ "$status" -eq 2 ]
 }
+
+@test "github-sweep -P opens a draft PR for new files, opens and closes superseded, skips other authors" {
+	cat >"$STUB/gh" <<EOS
+#!/usr/bin/env bash
+echo "\$*" >>"$LOG"
+case "\$*" in
+"api repos/org/r --jq .default_branch") echo main ;;
+"api --paginate repos/org/r/branches"*) printf 'main\tm0\nmine-new\ta1\nmine-old\ta2\ntheirs\ta3\n' ;;
+"pr list"*) ;;
+"pr create"*) echo https://github.com/org/r/pull/50 ;;
+*"compare/main...theirs"*) echo 2 ;;
+*"compare/main...mine-"*ahead_by*) echo 2 ;;
+*"compare/main...mine-new"*length*) echo 1 ;;
+*"compare/main...mine-new"*select*) echo new.txt ;;
+*"compare/main...mine-old"*length*) echo 1 ;;
+*"compare/main...mine-old"*select*) echo old.txt ;;
+*contents/new.txt*) exit 1 ;;
+*contents/old.txt*) echo '{}' ;;
+*commits/mine-*author.name*) echo "Rich Tong" ;;
+*commits/theirs*author.name*) echo "Someone Else" ;;
+*committer.date*) echo 2026-12-20T00:00:00Z ;;
+*commits/*message*) echo "feat: a title" ;;
+esac
+exit 0
+EOS
+	run "$SRC_DIR/github-sweep.sh" -n -o branches -P 'Rich Tong' org/r
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"DRAFT PR for mine-new"* ]]
+	[[ "$output" == *"SUPERSEDED mine-old"* ]]
+	run ! grep -q 'pr create' "$LOG"
+	run "$SRC_DIR/github-sweep.sh" -f -o branches -P 'Rich Tong' org/r
+	[ "$status" -eq 0 ]
+	grep -q 'pr create .*--head mine-new .*--draft' "$LOG"
+	grep -q 'pr create .*--head mine-old' "$LOG"
+	grep -q 'pr close' "$LOG"
+	run ! grep -q 'head theirs' "$LOG"
+}
