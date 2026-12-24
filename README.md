@@ -862,7 +862,7 @@ Moves a repo to the Python 3.13-only standard (`r-cto-dev195-tool-versions`):
 no `lfs: true`, and `python3.13` in `.pre-commit-config.yaml`. Dry run by
 default; `-y` applies. See [docs/migrate-python-pin.md](docs/migrate-python-pin.md).
 
-### `repo-hygiene.sh`
+### `git-hygiene.sh`
 
 One command for tree-wide hygiene over org-owned repos: submodule pull, pre-commit autoupdate (`--freeze`), dependabot merge, lib baseline refresh and pointer bumps. Each change is a worktree PR; dry run by default, `-f` applies.
 

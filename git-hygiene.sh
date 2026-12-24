@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-## repo-hygiene.sh -- keep the whole repo tree clean: submodules, pre-commit, dependabot, baseline, pointers
+## git-hygiene.sh -- keep the whole repo tree clean: submodules, pre-commit, dependabot, baseline, pointers
 ##
-## usage: repo-hygiene.sh [-h] [-d] [-v] [-n] [-f] [-C umbrella] [step...]
+## usage: git-hygiene.sh [-h] [-d] [-v] [-n] [-f] [-C umbrella] [step...]
 ##   -h  print this help
 ##   -d  debug (set -x)
 ##   -v  verbose
@@ -103,7 +103,7 @@ pr_via_worktree() {
 			git commit -q -m "$title" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>" &&
 				git push -q origin "$branch" &&
 				gh pr create --repo "$slug" --head "$branch" --title "$title" \
-					--body "Automated hygiene by repo-hygiene.sh." >/dev/null &&
+					--body "Automated hygiene by git-hygiene.sh." >/dev/null &&
 				say "  $slug: opened PR: $title"
 		fi
 	) || say "  $slug: step failed (continuing)"
