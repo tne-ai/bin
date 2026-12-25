@@ -288,9 +288,9 @@ Google Workspace ユーザーを削除し、そのデータをアーカイブし
 
 AMD Core Math Library (ACML) をダウンロードします。
 
-### `exif-copy.sh`
+### `exif-copy-from-raw.sh`
 
-画像ファイル間で EXIF メタデータをコピーします。
+darktable が書き出した画像 (HEIC、HEIF、AVIF、JXL) に、対応する RAW ファイルから EXIF、GPS、撮影日時を復元します。RAW がない、または GPS がない書き出しを報告します。
 
 ### `find-broken-symlinks.sh`
 

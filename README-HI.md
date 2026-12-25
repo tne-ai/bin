@@ -282,9 +282,9 @@ dotfiles को `stow`-प्रबंधित रिपॉज़िटरी �
 
 AMD Core Math Library (ACML) डाउनलोड करती है।
 
-### `exif-copy.sh`
+### `exif-copy-from-raw.sh`
 
-इमेज फ़ाइलों के बीच EXIF मेटाडेटा कॉपी करती है।
+darktable से एक्सपोर्ट की गई इमेज (HEIC, HEIF, AVIF, JXL) में मेल खाती RAW फ़ाइल से EXIF, GPS और कैप्चर तारीख़ें वापस कॉपी करती है। जिन एक्सपोर्ट में RAW या GPS नहीं है, उनकी रिपोर्ट देती है।
 
 ### `find-broken-symlinks.sh`
 

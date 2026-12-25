@@ -310,9 +310,9 @@ Mueve los dotfiles a un repositorio gestionado con `stow`.
 
 Descarga la AMD Core Math Library (ACML).
 
-### `exif-copy.sh`
+### `exif-copy-from-raw.sh`
 
-Copia los metadatos EXIF entre archivos de imagen.
+Restaura EXIF, GPS y fechas de captura en las exportaciones de darktable (HEIC, HEIF, AVIF, JXL) copiándolos del archivo RAW correspondiente. Informa de las exportaciones sin RAW o sin GPS.
 
 ### `find-broken-symlinks.sh`
 
