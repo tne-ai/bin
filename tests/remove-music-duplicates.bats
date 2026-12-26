@@ -65,14 +65,21 @@ run_script() {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	run_script -f -o "$T/r.csv"
 	[ "$status" -eq 0 ]
-	grep -q " apply .* 25 5$" "$STUB_LOG"
+	grep -q " apply .* 25 5 *$" "$STUB_LOG"
 }
 
 # bats test_tags=unit
 @test "remove-music-duplicates: -l sets the limit" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	run_script -f -l 7 -o "$T/r.csv"
-	grep -q " apply .* 7 5$" "$STUB_LOG"
+	grep -q " apply .* 7 5 *$" "$STUB_LOG"
+}
+
+# bats test_tags=unit
+@test "remove-music-duplicates: -a and -b pass an artist and album filter to osascript" {
+	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
+	run_script -a "Pink Floyd" -b "Wall" -o "$T/r.csv"
+	grep -q " 25 5 Pink Floyd Wall$" "$STUB_LOG"
 }
 
 # bats test_tags=unit
@@ -176,7 +183,7 @@ run_script() {
 @test "remove-music-duplicates: -s sets the spot check size" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	run_script -s 3
-	grep -q " report .* 25 3$" "$STUB_LOG"
+	grep -q " report .* 25 3 *$" "$STUB_LOG"
 }
 
 # bats test_tags=unit

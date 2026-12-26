@@ -2,8 +2,8 @@
 //
 // Driven by remove-music-duplicates.sh. The keep order is data: remove-music-duplicates.yaml, passed in
 // as JSON (the wrapper converts it with yq). Run directly:
-//   osascript -l JavaScript remove-music-duplicates.js report   rules.json out.csv [limit] [spot]
-//   osascript -l JavaScript remove-music-duplicates.js apply    rules.json out.csv [limit] [spot]
+//   osascript -l JavaScript remove-music-duplicates.js report   rules.json out.csv [limit] [spot] [artist] [album]
+//   osascript -l JavaScript remove-music-duplicates.js apply    rules.json out.csv [limit] [spot] [artist] [album]
 //   osascript -l JavaScript remove-music-duplicates.js selftest rules.json   # no Music.app needed
 //
 // Duplicate = same name + artist + album (case/space-insensitive), durations within
@@ -176,6 +176,7 @@ function run(argv) {
   if (!out) return 'report path required';
   var limit = parseInt(argv[3] || '25', 10);
   var spot = parseInt(argv[4] || '5', 10);
+  var onlyArtist = String(argv[5] || '').toLowerCase(), onlyAlbum = String(argv[6] || '').toLowerCase();
 
   var Music = Application('Music');
   var lib = Music.libraryPlaylists[0];
@@ -190,6 +191,14 @@ function run(argv) {
              duration: f.duration[i] || 0, bitRate: f.bitRate[i] || 0, plays: f.plays[i] || 0,
              added: f.added[i], kind: f.kind[i], cloud: f.cloud[i] };
   });
+
+  // Optional filter. A group is keyed by name, artist and album, so filtering here keeps groups whole.
+  if (onlyArtist || onlyAlbum) {
+    tracks = tracks.filter(function (t) {
+      return (!onlyArtist || String(t.artist).toLowerCase().indexOf(onlyArtist) >= 0) &&
+             (!onlyAlbum || String(t.album).toLowerCase().indexOf(onlyAlbum) >= 0);
+    });
+  }
 
   var k = cfg.keeper || {};
   if (k.require_local_file || k.cloud_copy || (k.deny_extensions || []).length) {

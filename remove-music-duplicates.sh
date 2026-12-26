@@ -44,10 +44,12 @@ FORCE="${FORCE:-false}"
 LIMIT="${LIMIT:-25}"
 REPORT="${REPORT:-""}"
 SPOT="${SPOT:-5}"
+ARTIST="${ARTIST:-}"
+ALBUM="${ALBUM:-}"
 RULES="${RULES:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/remove-music-duplicates.yaml}"
 OPTIND=1
 export FLAGS="${FLAGS:-""}"
-while getopts "hdvnfl:o:r:s:" opt; do
+while getopts "hdvnfa:b:l:o:r:s:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -58,6 +60,8 @@ while getopts "hdvnfl:o:r:s:" opt; do
 			        -v verbose $($VERBOSE && echo "off" || echo "on")
 			        -n dry run: write the CSV report only (default)
 			        -f force: back up the library, then delete the DELETE rows
+			        -a only artists containing this text, case-insensitive (default: all)
+			        -b only albums containing this text, case-insensitive (default: all)
 			        -l max tracks to delete per run (default: $LIMIT)
 			        -o write the CSV report to this file (default: stdout)
 			        -s duplicate groups to spot check at random (default: $SPOT)
@@ -90,6 +94,12 @@ while getopts "hdvnfl:o:r:s:" opt; do
 		;;
 	f)
 		FORCE=true
+		;;
+	a)
+		ARTIST="$OPTARG"
+		;;
+	b)
+		ALBUM="$OPTARG"
 		;;
 	l)
 		LIMIT="$OPTARG"
@@ -137,9 +147,9 @@ if $FORCE; then
 	MODE=apply
 	mac_music_backup >/dev/null || log_error 1 "library backup failed, not deleting"
 fi
-log_verbose "mode=$MODE limit=$LIMIT spot=$SPOT report=${REPORT:-stdout}"
+log_verbose "mode=$MODE limit=$LIMIT spot=$SPOT artist=${ARTIST:-*} album=${ALBUM:-*} report=${REPORT:-stdout}"
 
 # the summary and spot check go to stderr so stdout is only the CSV
-SUMMARY="$(mac_jxa "$SCRIPT_DIR/remove-music-duplicates.js" "$MODE" "$RULES_JSON" "$CSV" "$LIMIT" "$SPOT")"
+SUMMARY="$(mac_jxa "$SCRIPT_DIR/remove-music-duplicates.js" "$MODE" "$RULES_JSON" "$CSV" "$LIMIT" "$SPOT" "$ARTIST" "$ALBUM")"
 echo "$SUMMARY" >&2
 if [[ -z $REPORT ]]; then cat "$CSV"; fi
