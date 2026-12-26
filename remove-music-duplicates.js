@@ -97,7 +97,7 @@ function plan(tracks, cfg) {
 
   var rows = [['action', 'class', 'cloud', 'kind', 'local', 'ext', 'name', 'artist', 'album',
                'duration', 'bitrate', 'plays', 'added', 'id', 'group']];
-  var losers = [], found = [];
+  var losers = [], keeperOf = {}, found = [];
   Object.keys(groups).forEach(function (k) {
     var g = groups[k];
     if (g.length < 2) return;
@@ -116,7 +116,7 @@ function plan(tracks, cfg) {
       var hasDelete = false;
       c.forEach(function (t) {
         t._a = t === keeper ? 'KEEP' : (keeper && eligible(t, cfg) ? 'DELETE' : 'LEAVE');
-        if (t._a === 'DELETE') { hasDelete = true; losers.push(t.id); }
+        if (t._a === 'DELETE') { hasDelete = true; losers.push(t.id); keeperOf[t.id] = keeper; }
       });
       if (hasDelete) found.push(c);
       var gi = hasDelete ? found.length : '';
@@ -127,7 +127,7 @@ function plan(tracks, cfg) {
       });
     });
   });
-  return { rows: rows, losers: losers, groups: found };
+  return { rows: rows, losers: losers, keeperOf: keeperOf, groups: found };
 }
 
 // n random duplicate groups, KEEP first, so a human can check them in Music.app
@@ -212,22 +212,28 @@ function run(argv) {
   }
   if (mode === 'apply') {
     var n = Math.min(limit, p.losers.length);
-    // log id, file path and title before each delete, so a run can be checked or undone by hand
-    var log = ['id,status,path,name'], done = 0;
+    // Keeper validation loop. Per track: (1) the keeper must still be in the library,
+    // (2) trash the file and delete the entry, (3) the entry must be gone and the keeper present.
+    // The log holds id, status, path, name, keeper id and the keeper's kind and cloud status.
+    var log = ['id,status,path,name,keeper,keeper_kind,keeper_cloud'], done = 0;
+    var inLib = function (id) { return lib.tracks.whose({ id: id }).length > 0; };
     for (var j = 0; j < n; j++) {
-      var id = p.losers[j], ref = lib.tracks.byId(id), where = '', title = '';
+      var id = p.losers[j], kp = p.keeperOf[id], ref = lib.tracks.byId(id), where = '', title = '', st;
       try { where = String(ref.location()); } catch (e) { where = 'cloud-only'; }
       try { title = String(ref.name()); } catch (e) { title = ''; }
       try {
+        if (!inLib(kp.id)) throw new Error('keeper ' + kp.id + ' missing before delete');
         // trash the file ourselves (recoverable) so Music has no "move to Trash?" prompt to ask
-        if (where !== 'cloud-only') {
-          var err = $();
-          if (!$.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError($.NSURL.fileURLWithPath(where.replace(/^file:\/\//, '')), null, err))
-            throw new Error('could not trash file');
-        }
-        Music.delete(ref); done++; log.push([id, 'deleted', where, title].map(csvCell).join(','));
-      }
-      catch (e) { log.push([id, 'failed: ' + e.message, where, title].map(csvCell).join(',')); }
+        if (where !== 'cloud-only' && !$.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError(
+              $.NSURL.fileURLWithPath(where.replace(/^file:\/\//, '')), null, $()))
+          throw new Error('could not trash file');
+        Music.delete(ref);
+        if (inLib(id)) throw new Error('entry still present after delete');
+        if (!inLib(kp.id)) throw new Error('keeper ' + kp.id + ' missing after delete');
+        done++; st = 'deleted';
+      } catch (e) { st = 'failed: ' + e.message; }
+      log.push([id, st, where, title, kp.id, kp.kind, kp.cloud].map(csvCell).join(','));
+      if (st !== 'deleted') break;   // stop at the first failure so it can be inspected
     }
     var logPath = out.replace(/\.csv$/, '') + '-deleted.csv';
     $(log.join('\n') + '\n').writeToFileAtomicallyEncodingError(logPath, true, $.NSUTF8StringEncoding, null);
