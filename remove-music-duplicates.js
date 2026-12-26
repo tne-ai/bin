@@ -56,11 +56,15 @@ function compareBy(cfg) {
   };
 }
 
-// A keeper must be safe to rely on: per cfg.keeper, a real file on disk (not a cloud-only
-// entry) whose extension is not copy protected. Tracks that fail are left alone, never deleted.
+// A keeper must be safe to rely on: per cfg.keeper, a file on disk or (unless local files are
+// required) a copy held in the cloud, and an extension that is not copy protected. Tracks that fail are left alone, never deleted.
 function eligible(t, cfg) {
   var k = cfg.keeper || {};
-  if (k.require_local_file && t.local !== true) return false;
+  if (t.local !== true) {
+    // no file on disk: fine only if the cloud holds the copy and local files are not required
+    if (k.require_local_file) return false;
+    if (!new RegExp(k.cloud_copy || '^(matched|uploaded)$', 'i').test(String(t.cloud || ''))) return false;
+  }
   var bad = (k.deny_extensions || []).map(function (e) { return String(e).toLowerCase(); });
   if (bad.indexOf(String(t.ext || '').toLowerCase()) >= 0) return false;
   return true;
@@ -159,7 +163,7 @@ function selftest(cfg) {
   ], cfg);
   var spot = spotCheck(r.groups, 5);
   return JSON.stringify({ keep: r.rows.filter(function (x) { return x[0] === 'KEEP'; }).map(function (x) { return x[13]; }).sort(function (a, b) { return a - b; }),
-                          losers: r.losers.sort(), groups: r.groups.length, spot: spot.length,
+                          losers: r.losers.sort(function (a, b) { return a - b; }), groups: r.groups.length, spot: spot.length,
                           spotKeepsFirst: spot.every(function (g) { return g.indexOf('KEEP') === 0; }) });
 }
 
@@ -188,7 +192,7 @@ function run(argv) {
   });
 
   var k = cfg.keeper || {};
-  if (k.require_local_file || (k.deny_extensions || []).length) {
+  if (k.require_local_file || k.cloud_copy || (k.deny_extensions || []).length) {
     candidates(tracks, cfg).forEach(function (t) {
       try {
         var m = /\.([^.\/]+)$/.exec(String(lib.tracks.byId(t.id).location()));

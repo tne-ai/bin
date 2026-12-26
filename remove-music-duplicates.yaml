@@ -22,12 +22,14 @@ rules:
   # uploaded AAC, MPEG-4, HLS ...: no preference stated, so keep them all
   - {name: other-kept, protect: true}
 
-# The kept track must be safe to rely on. A cloud-only entry is Apple-hosted, and a copy-protected
-# file cannot be trusted to play after the subscription ends, so neither is ever the keeper.
-# Tracks that fail are left alone (LEAVE), and a group with no safe keeper deletes nothing.
+# The kept track must be safe to rely on. A copy that Apple holds in the cloud counts, so a
+# cloud-only Matched or Uploaded track may be kept and the local duplicate deleted. A
+# copy-protected file cannot be trusted to play after the subscription ends, so it is never the
+# keeper. Tracks that fail are left alone (LEAVE), and a group with no safe keeper deletes nothing.
 keeper:
-  require_local_file: true   # the file must exist on disk
-  deny_extensions: [m4p]     # copy-protected AAC
+  require_local_file: false          # true: only a file on disk can be kept
+  cloud_copy: "^(matched|uploaded)$" # cloud status that counts as a copy held in the cloud
+  deny_extensions: [m4p]             # copy-protected AAC
 
 # Ties inside one rank, applied in order. order: desc = bigger first.
 tiebreak:
