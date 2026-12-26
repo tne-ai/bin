@@ -160,6 +160,8 @@ function selftest(cfg) {
     T(11, 'MPEG audio file', 'uploaded', { name: 'Cloudy', bitRate: 320 }),            // so the local MP3 stays
     T(12, 'AAC audio file', 'matched', { name: 'Locked', ext: 'm4p' }),                 // copy-protected: never the keeper
     T(13, 'MPEG audio file', 'uploaded', { name: 'Locked', bitRate: 320 }),
+    T(14, 'MPEG-4 audio file', 'matched', { name: 'Mpeg4', local: false, ext: '' }),   // Matched AAC under the MPEG-4 label
+    T(15, 'MPEG audio file', 'uploaded', { name: 'Mpeg4', bitRate: 320 }),
   ], cfg);
   var spot = spotCheck(r.groups, 5);
   return JSON.stringify({ keep: r.rows.filter(function (x) { return x[0] === 'KEEP'; }).map(function (x) { return x[13]; }).sort(function (a, b) { return a - b; }),
