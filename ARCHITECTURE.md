@@ -37,6 +37,9 @@ Music.app --JXA--> tracks --> group (name+artist+album, length) --> rank by tabl
   are marked LEAVE and never deleted, and a group with no safe keeper deletes
   nothing. A cloud-only keeper cannot be inspected for protection, so only its
   kind and cloud status are checked.
+- **Deletes are recoverable.** Apply mode moves each file to the Trash itself, then
+  removes the library entry, so Music shows no prompt. It writes a
+  `-deleted.csv` log of id, path and title beside the report.
 - **Quality equivalence is data.** `min_bitrate` and `max_bitrate` on a rule
   encode that AAC 256 kbps is kept over MP3 up to 320 kbps.
 - **The table decides the keeper.** The JS has no rule about AAC or MP3. A

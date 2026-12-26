@@ -212,8 +212,27 @@ function run(argv) {
   }
   if (mode === 'apply') {
     var n = Math.min(limit, p.losers.length);
-    for (var j = 0; j < n; j++) Music.delete(lib.tracks.byId(p.losers[j]));
-    msg += '\ndeleted ' + n + ' of ' + p.losers.length + ' (limit ' + limit + '); re-run to continue';
+    // log id, file path and title before each delete, so a run can be checked or undone by hand
+    var log = ['id,status,path,name'], done = 0;
+    for (var j = 0; j < n; j++) {
+      var id = p.losers[j], ref = lib.tracks.byId(id), where = '', title = '';
+      try { where = String(ref.location()); } catch (e) { where = 'cloud-only'; }
+      try { title = String(ref.name()); } catch (e) { title = ''; }
+      try {
+        // trash the file ourselves (recoverable) so Music has no "move to Trash?" prompt to ask
+        if (where !== 'cloud-only') {
+          var err = $();
+          if (!$.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError($.NSURL.fileURLWithPath(where.replace(/^file:\/\//, '')), null, err))
+            throw new Error('could not trash file');
+        }
+        Music.delete(ref); done++; log.push([id, 'deleted', where, title].map(csvCell).join(','));
+      }
+      catch (e) { log.push([id, 'failed: ' + e.message, where, title].map(csvCell).join(',')); }
+    }
+    var logPath = out.replace(/\.csv$/, '') + '-deleted.csv';
+    $(log.join('\n') + '\n').writeToFileAtomicallyEncodingError(logPath, true, $.NSUTF8StringEncoding, null);
+    msg += '\ndeleted ' + done + ' of ' + p.losers.length + ' (limit ' + limit + '); log ' + logPath +
+           '; re-run to continue';
   }
   return msg;
 }
