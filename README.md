@@ -870,6 +870,10 @@ One command for tree-wide hygiene over org-owned repos: submodule pull, pre-comm
 
 Takes Homebrew out of a repo's GitHub Actions workflows: drops `setup-homebrew`, replaces `brew install hadolint` with a pinned, sha256-verified release download and `brew install shellcheck` with a plain `shellcheck --version`. Dry run by default; `-y` applies. See [docs/remove-homebrew-ci.md](docs/remove-homebrew-ci.md).
 
+### `remove-music-duplicates.sh`
+
+Finds duplicate tracks in Apple Music (same name, artist and album, durations within 2 s) and keeps one per group. Which copy to keep is a table, `remove-music-duplicates.yaml` (default: Matched AAC, then Uploaded MP3, then any other MP3; other types and purchased tracks are never touched). Dry run by default: the CSV goes to stdout (or `-o file`), and the summary plus a random spot check of `-s` groups go to stderr. `-f` backs up the library, then deletes at most `-l` tracks per run (default 25). Needs macOS and `yq`. Rationale for AAC 256 kbps over MP3 320 kbps, with Hydrogenaudio links, is in the script header. See [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ### `bump-submodule-pointers.sh`
 
 Moves drifted submodule pointers in an umbrella repo (such as `tne-ai/src`) to each submodule's `origin/main`. Walks the chain depth first (leaf, parent, umbrella), so a change in `rich` also bumps `user` and `src`. Prints the commit log it would bump. Dry run by default; `-y` pushes one `chore/bump-submodule-pointers-*` branch from a temporary worktree and opens one PR with no AI attribution. It never merges: use `cto-dev11-merge-pr.sh`. Nested-repo PRs must merge before the umbrella PR. See [docs/bump-submodule-pointers.md](docs/bump-submodule-pointers.md).

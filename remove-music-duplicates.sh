@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+## vim: set noet ts=4 sw=4:
+##
+## Find and remove duplicate tracks in Apple Music (macOS only)
+##
+## Duplicate: same name, artist and album, durations within 2 s.
+## Which copy to keep is a table, remove-music-duplicates.yaml (r-cto-dev123), default order:
+##   Matched AAC > Uploaded MP3 > other MP3 (waiting etc.); other types and
+##   purchased / Apple Music subscription tracks are never touched.
+## Dry run by default: the CSV goes to stdout (or -o file), the summary and a random
+## spot check of -s groups go to stderr. -f backs up the library, then deletes at most -l.
+##
+## Why a 256 kbps Matched AAC may replace a 320 kbps MP3 (evidence is informal;
+## no controlled public test of this exact pairing exists as of 2026-12):
+##  - Personal Hydrogenaudio test: Apple AAC ~192 kbps vs LAME MP3 V2/V0/320.
+##    Commenters said AAC 192 beat MP3 at ~260-320 kbps; V0 safer than CBR 320.
+##    https://hydrogenaudio.org/index.php/topic,121579.0.html
+##  - Hydrogenaudio only runs public tests at 96 and 128 kbps:
+##    https://wiki.hydrogenaudio.org/index.php/Hydrogenaudio_Listening_Tests
+##    https://listening-tests.hydrogenaud.io/sebastian/mf-128-1/results.htm
+##  - 2007 MaximumPC double-blind test, AAC 128 vs 256 kbps: the difference was
+##    only noticeable if you listened for it (no MP3 in that test):
+##    https://blog.birdhouse.org/2007/06/02/maximumpc-puts-256kbps-aac-to-the-test/
+##  - Spectrograms: AAC LC 256 kbps close to the lossless original; 320 kbps
+##    MP3 showed a ~20 kHz cutoff (shape only, not proof of audibility):
+##    https://discussions.apple.com/thread/251994497
+## Re-downloading a Matched file comes from Apple's catalog master, so it is not
+## a second lossy encode of your MP3. Converting the MP3 yourself would be.
+## ABX a few tracks on your own gear if it matters.
+##
+##@author Rich Tong
+##@returns 0 on success
+#
+# To enable compatibility with bashdb instead of set -e
+# https://marketplace.visualstudio.com/items?itemName=rogalmic.bash-debug
+# use the trap on ERR
+set -u && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
+# this replace set -e by running exit on any error use for bashdb
+trap 'exit $?' ERR
+DEBUGGING="${DEBUGGING:-false}"
+VERBOSE="${VERBOSE:-false}"
+FORCE="${FORCE:-false}"
+LIMIT="${LIMIT:-25}"
+REPORT="${REPORT:-""}"
+SPOT="${SPOT:-5}"
+RULES="${RULES:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/remove-music-duplicates.yaml}"
+OPTIND=1
+export FLAGS="${FLAGS:-""}"
+while getopts "hdvnfl:o:r:s:" opt; do
+	case "$opt" in
+	h)
+		cat <<-EOF
+			Find and remove duplicate tracks in Apple Music
+			    usage: $SCRIPTNAME [ flags ]
+			    flags: -h help
+			        -d debug $($DEBUGGING && echo "off" || echo "on")
+			        -v verbose $($VERBOSE && echo "off" || echo "on")
+			        -n dry run: write the CSV report only (default)
+			        -f force: back up the library, then delete the DELETE rows
+			        -l max tracks to delete per run (default: $LIMIT)
+			        -o write the CSV report to this file (default: stdout)
+			        -s duplicate groups to spot check at random (default: $SPOT)
+			        -r rules table, which copy to keep (default: $RULES)
+
+			The keep order is the table in remove-music-duplicates.yaml (edit it, not the code).
+			Default: Matched AAC > Uploaded MP3 > other MP3; all else is never touched.
+
+			256 kbps AAC vs 320 kbps MP3 (informal evidence only):
+			    https://hydrogenaudio.org/index.php/topic,121579.0.html
+			    https://wiki.hydrogenaudio.org/index.php/Hydrogenaudio_Listening_Tests
+			    https://blog.birdhouse.org/2007/06/02/maximumpc-puts-256kbps-aac-to-the-test/
+			    https://discussions.apple.com/thread/251994497
+		EOF
+		exit 0
+		;;
+	d)
+		# invert the variable when flag is set
+		DEBUGGING="$($DEBUGGING && echo false || echo true)"
+		export DEBUGGING
+		;;
+	v)
+		VERBOSE="$($VERBOSE && echo false || echo true)"
+		export VERBOSE
+		# add the -v which works for many commands
+		if $VERBOSE; then export FLAGS+=" -v "; fi
+		;;
+	n)
+		FORCE=false
+		;;
+	f)
+		FORCE=true
+		;;
+	l)
+		LIMIT="$OPTARG"
+		;;
+	o)
+		REPORT="$OPTARG"
+		;;
+	s)
+		SPOT="$OPTARG"
+		;;
+	r)
+		RULES="$OPTARG"
+		;;
+	*)
+		echo "not flag -$opt" >&2
+		exit 1
+		;;
+	esac
+done
+shift $((OPTIND - 1))
+# shellcheck disable=SC1091
+if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
+source_lib lib-mac.sh lib-util.sh
+
+if ! in_os mac; then
+	log_error 1 "Apple Music scripting needs macOS"
+fi
+if ! [[ $LIMIT =~ ^[0-9]+$ && $SPOT =~ ^[0-9]+$ ]]; then
+	log_error 1 "limit and spot check must be whole numbers, got limit=$LIMIT spot=$SPOT"
+fi
+
+if ! command -v yq >/dev/null; then
+	log_error 1 "yq is needed to read the rules table: brew install yq"
+fi
+if [[ ! -r $RULES ]]; then
+	log_error 1 "cannot read rules table $RULES"
+fi
+RULES_JSON="$(mktemp "${TMPDIR:-/tmp}/remove-music-duplicates-rules.XXXXXX")"
+CSV="${REPORT:-$(mktemp "${TMPDIR:-/tmp}/remove-music-duplicates-csv.XXXXXX")}"
+trap 'rm -f "$RULES_JSON"; [[ -n $REPORT ]] || rm -f "$CSV"' EXIT
+yq -o=json "$RULES" >"$RULES_JSON" || log_error 1 "bad rules table $RULES"
+
+MODE=report
+if $FORCE; then
+	MODE=apply
+	mac_music_backup >/dev/null || log_error 1 "library backup failed, not deleting"
+fi
+log_verbose "mode=$MODE limit=$LIMIT spot=$SPOT report=${REPORT:-stdout}"
+
+# the summary and spot check go to stderr so stdout is only the CSV
+SUMMARY="$(mac_jxa "$SCRIPT_DIR/remove-music-duplicates.js" "$MODE" "$RULES_JSON" "$CSV" "$LIMIT" "$SPOT")"
+echo "$SUMMARY" >&2
+if [[ -z $REPORT ]]; then cat "$CSV"; fi

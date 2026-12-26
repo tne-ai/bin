@@ -1,0 +1,50 @@
+# Architecture
+
+How the larger scripts in `bin` are put together. The script list is in
+[README.md](README.md).
+
+## remove-music-duplicates.sh
+
+Removes duplicate tracks from Apple Music on macOS. Policy is data
+(r-cto-dev123), the wrapper is thin, and the Music.app work is one JXA file.
+
+| Piece                          | Role                                                                                                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `remove-music-duplicates.sh`   | Flags (`-h -d -v -n -f -l -o -r -s`), checks (macOS, `yq`, numbers), library backup before `-f`, sends the CSV to stdout and the summary to stderr |
+| `remove-music-duplicates.yaml` | The rules table: which kind and cloud status ranks first, what is protected, tie-breaks, duration tolerance                                        |
+| `remove-music-duplicates.js`   | JXA run by `osascript`: reads Music in bulk, groups duplicates, applies the table, writes the CSV, prints the spot check, deletes in `apply` mode  |
+| `lib/lib-mac.sh`               | `mac_jxa` (run a JXA file) and `mac_music_backup` (copy the library bundle)                                                                        |
+
+```text
+yaml --yq--> rules.json --+
+                          v
+Music.app --JXA--> tracks --> group (name+artist+album, length) --> rank by table
+                                                                       |
+                         CSV (stdout / -o) <--- KEEP / DELETE rows <---+
+                         spot check (stderr) <-- random groups
+                         Music.delete(...)   <-- DELETE rows, -f only, at most -l
+```
+
+### Decisions
+
+- **Dry run is the default.** `-f` is the only path that deletes. It backs the
+  library up first and stops if the backup fails.
+- **The table decides the keeper.** The JS has no rule about AAC or MP3. A
+  first-match rule list sets `rank` or `protect`; `tiebreak` orders ties.
+  Anything no rule matches is protected, so a gap in the table never deletes.
+- **YAML in, JSON to JXA.** JXA has no YAML parser, so the wrapper converts with
+  `yq -o=json`.
+- **Spot check.** Each run prints `-s` random groups, KEEP first, so a human can
+  look them up in Music before using `-f`.
+- **Deletes go through Music.app,** not Finder, so the library stays consistent.
+  Whether Music moves the audio file to the Trash is untested: try `-f -l 2` first.
+- **Evidence for ranking AAC 256 kbps with MP3 320 kbps** is informal; the links
+  are in the script header.
+
+### Tests
+
+`tests/remove-music-duplicates.bats` stubs `osascript` for the wrapper and runs
+the JS `selftest` mode (no Music.app needed) for ranking, protection, the
+table-driven keeper and the spot check. The delete path needs a live library and
+is not covered. Run `bats tests/remove-music-duplicates.bats`; set `LIB_DIR` if
+`lib` is not at `../lib`.

@@ -1,0 +1,26 @@
+# remove-music-duplicates.yaml -- which duplicate to keep (r-cto-dev123: policy is data, not code)
+#
+# Duplicates share name + artist + album and have durations within
+# duration_tolerance_s. Each track gets the FIRST rule whose patterns all match.
+# kind / cloud are case-insensitive regexes on Music's "kind" and "cloud status".
+#   rank: N     lower N is kept first; one track per duplicate group is kept
+#   protect: true   never grouped, never deleted
+# Evidence for AAC 256 kbps ~ MP3 320 kbps (informal, see remove-music-duplicates.sh header):
+#   https://hydrogenaudio.org/index.php/topic,121579.0.html
+duration_tolerance_s: 2
+
+rules:
+  - {name: video, kind: video, protect: true}
+  - {name: apple-owned, cloud: "purchased|subscription|prerelease|no ?longer", protect: true}
+  - {name: apple-kind, kind: "purchased|apple music|protected", protect: true}
+  - {name: matched-aac, kind: AAC, cloud: "^matched$", rank: 0}
+  - {name: uploaded-mp3, kind: "MPEG audio|MP3", cloud: "^uploaded$", rank: 1}
+  - {name: other-mp3, kind: "MPEG audio|MP3", rank: 2}
+  # uploaded AAC, MPEG-4, HLS ...: no preference stated, so keep them all
+  - {name: other-kept, protect: true}
+
+# Ties inside one rank, applied in order. order: desc = bigger first.
+tiebreak:
+  - {field: bitRate, order: desc}
+  - {field: plays, order: desc}
+  - {field: added, order: asc}
