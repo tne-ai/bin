@@ -244,6 +244,8 @@ function run(argv) {
               $.NSURL.fileURLWithPath(where.replace(/^file:\/\//, '')), null, $()))
           throw new Error('could not trash file');
         Music.delete(ref);
+        // cloud-only entries leave the library a moment after the call returns: wait before failing
+        for (var w = 0; w < 10 && inLib(id); w++) delay(0.5);
         if (inLib(id)) throw new Error('entry still present after delete');
         if (!inLib(kp.id)) throw new Error('keeper ' + kp.id + ' missing after delete');
         done++; st = 'deleted';
