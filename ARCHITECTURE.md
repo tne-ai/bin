@@ -29,9 +29,18 @@ Music.app --JXA--> tracks --> group (name+artist+album, length) --> rank by tabl
 
 - **Dry run is the default.** `-f` is the only path that deletes. It backs the
   library up first and stops if the backup fails.
+- **A keeper must be safe to rely on.** The table's `keeper` block requires a real
+  file on disk and denies copy-protected extensions (`.m4p`). Music.app has no
+  "protected" property, so protection is read from the file extension and the
+  kind text. Cloud-only entries and protected files are marked LEAVE and never
+  deleted, and a group with no safe keeper deletes nothing. On the author's
+  library every Matched AAC was cloud-only, so none could be a keeper.
+- **Quality equivalence is data.** `min_bitrate` and `max_bitrate` on a rule
+  encode that AAC 256 kbps is kept over MP3 up to 320 kbps.
 - **The table decides the keeper.** The JS has no rule about AAC or MP3. A
   first-match rule list sets `rank` or `protect`; `tiebreak` orders ties.
   Anything no rule matches is protected, so a gap in the table never deletes.
+  Actions in the CSV are KEEP, DELETE and LEAVE.
 - **YAML in, JSON to JXA.** JXA has no YAML parser, so the wrapper converts with
   `yq -o=json`.
 - **Spot check.** Each run prints `-s` random groups, KEEP first, so a human can

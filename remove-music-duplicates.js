@@ -7,7 +7,8 @@
 //   osascript -l JavaScript remove-music-duplicates.js selftest rules.json   # no Music.app needed
 //
 // Duplicate = same name + artist + album (case/space-insensitive), durations within
-// duration_tolerance_s. Exactly one track per group is kept, the rest are DELETE.
+// duration_tolerance_s. One eligible track per group is KEEP, the others eligible are DELETE;
+// anything not eligible to be relied on (cloud-only, copy protected) is LEAVE and never touched.
 // Rules, ranking and tie-breaks all come from the config; nothing is hardcoded here.
 
 ObjC.import('Foundation');
@@ -33,6 +34,8 @@ function classify(t, cfg) {
     var r = cfg.rules[i];
     if (r._kind && !r._kind.test(String(t.kind || ''))) continue;
     if (r._cloud && !r._cloud.test(String(t.cloud || ''))) continue;
+    if (r.min_bitrate !== undefined && !(t.bitRate >= r.min_bitrate)) continue;
+    if (r.max_bitrate !== undefined && !(t.bitRate <= r.max_bitrate)) continue;
     return { protect: !!r.protect, rank: r.rank === undefined ? 9 : r.rank, cls: r.name };
   }
   return { protect: true, rank: 9, cls: 'no-rule' };
@@ -53,18 +56,42 @@ function compareBy(cfg) {
   };
 }
 
-// tracks: [{id,name,artist,album,duration,bitRate,plays,added,kind,cloud}]
-// -> {rows: [header, ...], losers: [id, ...]}
+// A keeper must be safe to rely on: per cfg.keeper, a real file on disk (not a cloud-only
+// entry) whose extension is not copy protected. Tracks that fail are left alone, never deleted.
+function eligible(t, cfg) {
+  var k = cfg.keeper || {};
+  if (k.require_local_file && t.local !== true) return false;
+  var bad = (k.deny_extensions || []).map(function (e) { return String(e).toLowerCase(); });
+  if (bad.indexOf(String(t.ext || '').toLowerCase()) >= 0) return false;
+  return true;
+}
+
+function groupKey(t) { return norm(t.name) + '|' + norm(t.artist) + '|' + norm(t.album); }
+
+// the tracks that sit in a possible duplicate group: the only ones worth a file lookup
+function candidates(tracks, cfg) {
+  var groups = {};
+  tracks.forEach(function (t) {
+    t._c = classify(t, cfg);
+    if (t._c.protect) return;
+    (groups[groupKey(t)] = groups[groupKey(t)] || []).push(t);
+  });
+  var out = [];
+  Object.keys(groups).forEach(function (k) { if (groups[k].length > 1) out = out.concat(groups[k]); });
+  return out;
+}
+
+// tracks: [{id,name,artist,album,duration,bitRate,plays,added,kind,cloud,local,ext}]
+// -> {rows: [header, ...], losers: [id, ...], groups: [[track, ...], ...]}
 function plan(tracks, cfg) {
   var groups = {};
   tracks.forEach(function (t) {
     t._c = classify(t, cfg);
     if (t._c.protect) return;
-    var k = norm(t.name) + '|' + norm(t.artist) + '|' + norm(t.album);
-    (groups[k] = groups[k] || []).push(t);
+    (groups[groupKey(t)] = groups[groupKey(t)] || []).push(t);
   });
 
-  var rows = [['action', 'class', 'cloud', 'kind', 'name', 'artist', 'album',
+  var rows = [['action', 'class', 'cloud', 'kind', 'local', 'ext', 'name', 'artist', 'album',
                'duration', 'bitrate', 'plays', 'added', 'id', 'group']];
   var losers = [], found = [];
   Object.keys(groups).forEach(function (k) {
@@ -80,12 +107,19 @@ function plan(tracks, cfg) {
     clusters.forEach(function (c) {
       if (c.length < 2) return;
       c.sort(compareBy(cfg));
-      found.push(c);
-      c.forEach(function (t, n) {
-        if (n > 0) losers.push(t.id);
+      var keeper = null;
+      c.forEach(function (t) { if (!keeper && eligible(t, cfg)) keeper = t; });
+      var hasDelete = false;
+      c.forEach(function (t) {
+        t._a = t === keeper ? 'KEEP' : (keeper && eligible(t, cfg) ? 'DELETE' : 'LEAVE');
+        if (t._a === 'DELETE') { hasDelete = true; losers.push(t.id); }
+      });
+      if (hasDelete) found.push(c);
+      var gi = hasDelete ? found.length : '';
+      c.forEach(function (t) {
         var added = t.added ? new Date(t.added).toISOString().slice(0, 10) : '';
-        rows.push([n === 0 ? 'KEEP' : 'DELETE', t._c.cls, t.cloud, t.kind, t.name,
-                   t.artist, t.album, Math.round(t.duration), t.bitRate, t.plays, added, t.id, found.length]);
+        rows.push([t._a, t._c.cls, t.cloud, t.kind, t.local ? 'yes' : 'no', t.ext || '', t.name,
+                   t.artist, t.album, Math.round(t.duration), t.bitRate, t.plays, added, t.id, gi]);
       });
     });
   });
@@ -97,8 +131,8 @@ function spotCheck(groups, n) {
   var pool = groups.slice(), pick = [];
   while (pick.length < n && pool.length) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   return pick.map(function (c) {
-    return c.map(function (t, i) {
-      return (i === 0 ? 'KEEP   ' : 'DELETE ') + '[' + t._c.cls + '] ' + t.name + ' | ' + t.artist + ' | ' + t.album +
+    return c.map(function (t) {
+      return (t._a + '      ').slice(0, 7) + '[' + t._c.cls + (t.local ? ', local' : ', cloud-only') + (t.ext ? ' .' + t.ext : '') + '] ' + t.name + ' | ' + t.artist + ' | ' + t.album +
              ' | ' + t.kind + ' | ' + t.cloud + ' | ' + t.bitRate + ' kbps | ' + Math.round(t.duration) + ' s | id ' + t.id;
     }).join('\n');
   });
@@ -107,7 +141,7 @@ function spotCheck(groups, n) {
 function selftest(cfg) {
   function T(id, kind, cloud, o) {
     return Object.assign({ id: id, name: 'Song', artist: 'A', album: 'B', duration: 200,
-                           bitRate: 256, plays: 0, added: '2020-01-01', kind: kind, cloud: cloud }, o || {});
+                           bitRate: 256, plays: 0, added: '2020-01-01', kind: kind, cloud: cloud, local: true, ext: 'mp3' }, o || {});
   }
   var r = plan([
     T(1, 'MPEG audio file', 'waiting', { bitRate: 320 }),
@@ -118,9 +152,13 @@ function selftest(cfg) {
     T(6, 'MPEG audio file', 'uploaded', { name: 'Other' }),            // singleton
     T(7, 'MPEG audio file', 'uploaded', { bitRate: 128, plays: 5 }),   // same rank/bitrate as #2 -> plays decide
     T(8, 'AAC audio file', 'uploaded'),                                // uploaded AAC: never considered
+    T(10, 'AAC audio file', 'matched', { name: 'Cloudy', local: false, ext: '' }),      // cloud-only AAC: never the keeper
+    T(11, 'MPEG audio file', 'uploaded', { name: 'Cloudy', bitRate: 320 }),            // so the local MP3 stays
+    T(12, 'AAC audio file', 'matched', { name: 'Locked', ext: 'm4p' }),                 // copy-protected: never the keeper
+    T(13, 'MPEG audio file', 'uploaded', { name: 'Locked', bitRate: 320 }),
   ], cfg);
   var spot = spotCheck(r.groups, 5);
-  return JSON.stringify({ keep: r.rows.filter(function (x) { return x[0] === 'KEEP'; }).map(function (x) { return x[11]; }),
+  return JSON.stringify({ keep: r.rows.filter(function (x) { return x[0] === 'KEEP'; }).map(function (x) { return x[13]; }).sort(function (a, b) { return a - b; }),
                           losers: r.losers.sort(), groups: r.groups.length, spot: spot.length,
                           spotKeepsFirst: spot.every(function (g) { return g.indexOf('KEEP') === 0; }) });
 }
@@ -149,6 +187,15 @@ function run(argv) {
              added: f.added[i], kind: f.kind[i], cloud: f.cloud[i] };
   });
 
+  var k = cfg.keeper || {};
+  if (k.require_local_file || (k.deny_extensions || []).length) {
+    candidates(tracks, cfg).forEach(function (t) {
+      try {
+        var m = /\.([^.\/]+)$/.exec(String(lib.tracks.byId(t.id).location()));
+        t.local = true; t.ext = m ? m[1].toLowerCase() : '';
+      } catch (e) { t.local = false; t.ext = ''; }   // cloud-only: no file to read
+    });
+  }
   var p = plan(tracks, cfg);
   var text = p.rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n') + '\n';
   $(text).writeToFileAtomicallyEncodingError(out, true, $.NSUTF8StringEncoding, null);

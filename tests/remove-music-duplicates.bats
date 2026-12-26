@@ -109,7 +109,7 @@ run_script() {
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
 	# ids: 3 matched AAC kept; 1 (waiting mp3) and 2,7 (uploaded mp3) deleted; 4 other length; 5 protected; 6 singleton
-	[[ "$output" == *'"keep":[3]'* ]]
+	[[ "$output" == *'"keep":[3,11,13]'* ]]
 	[[ "$output" == *'"losers":[1,2,7]'* ]]
 }
 
@@ -122,7 +122,7 @@ run_script() {
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *'"losers":[1,2,3]'* ]]
-	[[ "$output" == *'"keep":[7]'* ]]
+	[[ "$output" == *'"keep":[7,11,13]'* ]]
 }
 
 # bats test_tags=unit

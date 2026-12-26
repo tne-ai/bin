@@ -5,6 +5,7 @@
 # kind / cloud are case-insensitive regexes on Music's "kind" and "cloud status".
 #   rank: N     lower N is kept first; one track per duplicate group is kept
 #   protect: true   never grouped, never deleted
+#   min_bitrate / max_bitrate   rule applies only inside this kbps range
 # Evidence for AAC 256 kbps ~ MP3 320 kbps (informal, see remove-music-duplicates.sh header):
 #   https://hydrogenaudio.org/index.php/topic,121579.0.html
 duration_tolerance_s: 2
@@ -13,11 +14,20 @@ rules:
   - {name: video, kind: video, protect: true}
   - {name: apple-owned, cloud: "purchased|subscription|prerelease|no ?longer", protect: true}
   - {name: apple-kind, kind: "purchased|apple music|protected", protect: true}
-  - {name: matched-aac, kind: AAC, cloud: "^matched$", rank: 0}
-  - {name: uploaded-mp3, kind: "MPEG audio|MP3", cloud: "^uploaded$", rank: 1}
-  - {name: other-mp3, kind: "MPEG audio|MP3", rank: 2}
+  # Quality equivalence (informal, Hydrogenaudio): AAC 256 kbps is kept over MP3 up to 320 kbps,
+  # so an MP3 at 320 ranks below an AAC at 256. Edit the bounds here to change that judgement.
+  - {name: matched-aac, kind: AAC, cloud: "^matched$", min_bitrate: 256, rank: 0}
+  - {name: uploaded-mp3, kind: "MPEG audio|MP3", cloud: "^uploaded$", max_bitrate: 320, rank: 1}
+  - {name: other-mp3, kind: "MPEG audio|MP3", max_bitrate: 320, rank: 2}
   # uploaded AAC, MPEG-4, HLS ...: no preference stated, so keep them all
   - {name: other-kept, protect: true}
+
+# The kept track must be safe to rely on. A cloud-only entry is Apple-hosted, and a copy-protected
+# file cannot be trusted to play after the subscription ends, so neither is ever the keeper.
+# Tracks that fail are left alone (LEAVE), and a group with no safe keeper deletes nothing.
+keeper:
+  require_local_file: true   # the file must exist on disk
+  deny_extensions: [m4p]     # copy-protected AAC
 
 # Ties inside one rank, applied in order. order: desc = bigger first.
 tiebreak:
