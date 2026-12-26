@@ -31,8 +31,8 @@ Music.app --JXA--> tracks --> group (name+artist+album, length) --> rank by tabl
   library up first and stops if the backup fails.
 - **A keeper must be safe to rely on.** The table's `keeper` block accepts a file
   on disk or, with `require_local_file: false`, a copy held in the cloud (cloud
-  status matching `cloud_copy`, default Matched or Uploaded). It denies
-  copy-protected extensions (`.m4p`). Music.app has no "protected" property, so
+  status matching `cloud_copy`, default Matched or Uploaded). A file on disk is kept only
+  if its extension is on `unlocked_extensions` (`.m4a` yes, `.m4p` no). Music.app has no "protected" property, so
   protection is read from the file extension and the kind text. Tracks that fail
   are marked LEAVE and never deleted, and a group with no safe keeper deletes
   nothing. A cloud-only keeper cannot be inspected for protection, so only its

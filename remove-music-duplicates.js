@@ -65,8 +65,9 @@ function eligible(t, cfg) {
     if (k.require_local_file) return false;
     if (!new RegExp(k.cloud_copy || '^(matched|uploaded)$', 'i').test(String(t.cloud || ''))) return false;
   }
-  var bad = (k.deny_extensions || []).map(function (e) { return String(e).toLowerCase(); });
-  if (bad.indexOf(String(t.ext || '').toLowerCase()) >= 0) return false;
+  // a file on disk must have an extension on the unlocked list (m4p is not on it)
+  var ok = (k.unlocked_extensions || []).map(function (e) { return String(e).toLowerCase(); });
+  if (t.local === true && ok.length && ok.indexOf(String(t.ext || '').toLowerCase()) < 0) return false;
   return true;
 }
 
@@ -162,6 +163,10 @@ function selftest(cfg) {
     T(13, 'MPEG audio file', 'uploaded', { name: 'Locked', bitRate: 320 }),
     T(14, 'MPEG-4 audio file', 'matched', { name: 'Mpeg4', local: false, ext: '' }),   // Matched AAC under the MPEG-4 label
     T(15, 'MPEG audio file', 'uploaded', { name: 'Mpeg4', bitRate: 320 }),
+    T(16, 'AAC audio file', 'matched', { name: 'M4a', ext: 'm4a' }),                   // local .m4a is unlocked: may be the keeper
+    T(17, 'MPEG audio file', 'uploaded', { name: 'M4a', bitRate: 320 }),
+    T(18, 'AAC audio file', 'matched', { name: 'Odd', ext: 'xyz' }),                   // extension not on the unlocked list
+    T(19, 'MPEG audio file', 'uploaded', { name: 'Odd', bitRate: 320 }),
   ], cfg);
   var spot = spotCheck(r.groups, 5);
   return JSON.stringify({ keep: r.rows.filter(function (x) { return x[0] === 'KEEP'; }).map(function (x) { return x[13]; }).sort(function (a, b) { return a - b; }),
@@ -203,7 +208,7 @@ function run(argv) {
   }
 
   var k = cfg.keeper || {};
-  if (k.require_local_file || k.cloud_copy || (k.deny_extensions || []).length) {
+  if (k.require_local_file || k.cloud_copy || (k.unlocked_extensions || []).length) {
     candidates(tracks, cfg).forEach(function (t) {
       try {
         var m = /\.([^.\/]+)$/.exec(String(lib.tracks.byId(t.id).location()));
