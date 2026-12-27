@@ -180,6 +180,10 @@ function selftest(cfg) {
     T(21, 'MPEG audio file', 'uploaded', { name: 'Off', bitRate: 320 }),
     T(22, 'MPEG audio file', 'unknown', { name: 'Ghost', local: false, ext: '' }),    // dead entry: no file, no cloud copy
     T(23, 'MPEG audio file', 'unknown', { name: 'Ghost' }),                           // the real MP3 is kept, the ghost deleted
+    T(24, 'AAC audio file', 'unknown', { name: 'Wait', bitRate: 128, ext: 'm4a' }),   // waiting AAC goes ...
+    T(25, 'AAC audio file', 'matched', { name: 'Wait', ext: 'm4a' }),                // ... when a matched AAC exists
+    T(26, 'Purchased AAC audio file', 'unknown', { name: 'Buy', ext: 'm4a' }),       // purchased: protected, never grouped
+    T(27, 'AAC audio file', 'matched', { name: 'Buy', ext: 'm4a' }),
     T(18, 'AAC audio file', 'matched', { name: 'Odd', ext: 'xyz' }),                   // extension not on the unlocked list
     T(19, 'MPEG audio file', 'uploaded', { name: 'Odd', bitRate: 320 }),
   ], cfg);

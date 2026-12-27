@@ -25,6 +25,9 @@ rules:
   - {name: uploaded-aac, kind: "AAC|MPEG-4 audio", cloud: "^uploaded$", min_bitrate: 256, rank: 0}
   - {name: uploaded-mp3, kind: "MPEG audio|MP3", cloud: "^uploaded$", max_bitrate: 320, rank: 1}
   - {name: other-mp3, kind: "MPEG audio|MP3", max_bitrate: 320, rank: 2}
+  # A waiting AAC (cloud status unknown: neither matched nor uploaded) ranks below every copy kept
+  # above, so it goes when a usable keeper exists. Purchased and Apple Music AACs are protected earlier.
+  - {name: unknown-aac, kind: "AAC|MPEG-4 audio", cloud: "^unknown$", rank: 3}
   # uploaded AAC, MPEG-4, HLS ...: no preference stated, so keep them all
   - {name: other-kept, protect: true}
 

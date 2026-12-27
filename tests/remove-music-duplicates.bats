@@ -116,11 +116,12 @@ run_script() {
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
 	# ids: 3 matched AAC kept; 1 (waiting mp3), 2,7 (uploaded mp3) and 8 (uploaded AAC, same rank but later) deleted; 4 other length; 5 protected; 6 singleton
+	# 24 is a waiting AAC (cloud unknown) deleted for matched AAC 25; purchased AAC 26 is protected and never grouped
 	# 22 is a ghost (no file, no cloud copy) so it is deleted and the real MP3 23 is kept
 	# 20 is an unchecked (greyed-out) AAC so it is never the keeper and MP3 21 is kept
 	# 10 cloud-only matched AAC is kept and its local MP3 11 deleted; 12 is .m4p so MP3 13 is kept; 16 is local .m4a (unlocked) so it is kept over MP3 17; 18 is .xyz so MP3 19 is kept
-	[[ "$output" == *'"keep":[3,10,13,14,16,19,21,23]'* ]]
-	[[ "$output" == *'"losers":[1,2,7,8,11,15,17,22]'* ]]
+	[[ "$output" == *'"keep":[3,10,13,14,16,19,21,23,25]'* ]]
+	[[ "$output" == *'"losers":[1,2,7,8,11,15,17,22,24]'* ]]
 }
 
 # bats test_tags=unit
@@ -130,8 +131,8 @@ run_script() {
 	sed 's/require_local_file: false/require_local_file: true/' "$SRC_DIR/remove-music-duplicates.yaml" | yq -o=json >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"keep":[3,11,13,15,16,19,21,23]'* ]]
-	[[ "$output" == *'"losers":[1,2,7,8,17,22]'* ]]
+	[[ "$output" == *'"keep":[3,11,13,15,16,19,21,23,25]'* ]]
+	[[ "$output" == *'"losers":[1,2,7,8,17,22,24]'* ]]
 }
 
 # bats test_tags=unit
@@ -142,8 +143,8 @@ run_script() {
 	sed 's/rank: 0}/rank: 5}/' "$SRC_DIR/remove-music-duplicates.yaml" | yq -o=json >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"losers":[1,2,3,8,10,14,16,22]'* ]]
-	[[ "$output" == *'"keep":[7,11,13,15,17,19,21,23]'* ]]
+	[[ "$output" == *'"losers":[1,2,3,8,10,14,16,22,25]'* ]]
+	[[ "$output" == *'"keep":[7,11,13,15,17,19,21,23,24]'* ]]
 }
 
 # bats test_tags=unit
@@ -195,7 +196,7 @@ run_script() {
 	yq -o=json "$SRC_DIR/remove-music-duplicates.yaml" >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"groups":5'* ]]
+	[[ "$output" == *'"groups":6'* ]]
 	[[ "$output" == *'"spot":5'* ]]
 	[[ "$output" == *'"spotKeepsFirst":true'* ]]
 }
