@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # shellcheck disable=SC2016  # patterns deliberately match literal $VAR text in install.sh
 # install-sh-tier.bats — static guard that install.sh has the -T install tier
-# (r-cto-dev215-install-tiers) and validates it before anything installs.
+# (r-cto-dev216-install-tiers) and validates it before anything installs.
 
 INSTALL="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)/install.sh"
 

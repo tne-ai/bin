@@ -43,7 +43,7 @@ NO_SUDO_PASSWORD="${NO_SUDO_PASSWORD:=false}"
 NEW_HOSTNAME="${NEW_HOSTNAME:-"$HOSTNAME"}"
 FORCE="${FORCE:-false}"
 MAC_SYSTEM_UPDATE="${MAC_SYSTEM_UPDATE:-false}"
-# install tier: min | default | max (r-cto-dev215-install-tiers)
+# install tier: min | default | max (r-cto-dev216-install-tiers)
 INSTALL_TIER="${INSTALL_TIER:-default}"
 WS_DIR="${WS_DIR:-$HOME/ws}"
 DATA="${DATA:-$WS_DIR/data}"
