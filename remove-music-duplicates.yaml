@@ -8,7 +8,11 @@
 #   min_bitrate / max_bitrate   rule applies only inside this kbps range
 # Evidence for AAC 256 kbps ~ MP3 320 kbps (informal, see remove-music-duplicates.sh header):
 #   https://hydrogenaudio.org/index.php/topic,121579.0.html
-duration_tolerance_s: 2
+#
+# Why 10 s: the group key is the exact name + artist + album, so the duration test is only a
+# safety net for one title twice on one album, and re-encodes of one song differ by seconds
+# (seen 1.2 s and 2.0 s). Full reasoning: plans/2026-12-27-music-dedupe-tolerance.md
+duration_tolerance_s: 10
 
 rules:
   - {name: video, kind: video, protect: true}

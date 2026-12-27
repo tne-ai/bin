@@ -3,7 +3,10 @@
 ##
 ## Find and remove duplicate tracks in Apple Music (macOS only)
 ##
-## Duplicate: same name, artist and album, durations within 2 s.
+## Duplicate: same name, artist and album, durations within duration_tolerance_s (10 s).
+## Why 10 s: the exact title+album already separates live, edit and remaster versions, so the
+## duration test only guards one title twice on one album ("Intro"), and re-encodes of one
+## song differ by seconds (seen 1.2 s and 2.0 s). See plans/2026-12-27-music-dedupe-tolerance.md.
 ## Which copy to keep is a table, remove-music-duplicates.yaml (r-cto-dev123), default order:
 ##   Matched AAC > Uploaded MP3 > other MP3 (waiting etc.); other types and
 ##   purchased / Apple Music subscription tracks are never touched.
