@@ -74,6 +74,13 @@ function eligible(t, cfg) {
   return true;
 }
 
+// A dead entry: no file on disk and no copy in the cloud (cloud status per cfg.keeper.ghost_cloud).
+// It can never be a keeper, but it is safe to delete once a usable keeper exists in its group.
+function ghost(t, cfg) {
+  var k = cfg.keeper || {};
+  return !!k.ghost_cloud && t.local === false && new RegExp(k.ghost_cloud, 'i').test(String(t.cloud || ''));
+}
+
 function groupKey(t) { return norm(t.name) + '|' + norm(t.artist) + '|' + norm(t.album); }
 
 // the tracks that sit in a possible duplicate group: the only ones worth a file lookup
@@ -119,9 +126,10 @@ function plan(tracks, cfg) {
       c.forEach(function (t) { if (!keeper && eligible(t, cfg)) keeper = t; });
       var hasDelete = false;
       c.forEach(function (t) {
-        t._a = t === keeper ? 'KEEP' : (keeper && eligible(t, cfg) ? 'DELETE' : 'LEAVE');
+        t._a = t === keeper ? 'KEEP' : (keeper && (eligible(t, cfg) || ghost(t, cfg)) ? 'DELETE' : 'LEAVE');
         if (t._a === 'DELETE') { hasDelete = true; losers.push(t.id); keeperOf[t.id] = keeper; }
       });
+      if (keeper) { c.splice(c.indexOf(keeper), 1); c.unshift(keeper); }   // a ghost can sort ahead of the keeper: list KEEP first
       if (hasDelete) found.push(c);
       var gi = hasDelete ? found.length : '';
       c.forEach(function (t) {
@@ -170,6 +178,8 @@ function selftest(cfg) {
     T(17, 'MPEG audio file', 'uploaded', { name: 'M4a', bitRate: 320 }),
     T(20, 'AAC audio file', 'matched', { name: 'Off', ext: 'm4a', enabled: false }),    // unchecked: greyed out, never the keeper
     T(21, 'MPEG audio file', 'uploaded', { name: 'Off', bitRate: 320 }),
+    T(22, 'MPEG audio file', 'unknown', { name: 'Ghost', local: false, ext: '' }),    // dead entry: no file, no cloud copy
+    T(23, 'MPEG audio file', 'unknown', { name: 'Ghost' }),                           // the real MP3 is kept, the ghost deleted
     T(18, 'AAC audio file', 'matched', { name: 'Odd', ext: 'xyz' }),                   // extension not on the unlocked list
     T(19, 'MPEG audio file', 'uploaded', { name: 'Odd', bitRate: 320 }),
   ], cfg);

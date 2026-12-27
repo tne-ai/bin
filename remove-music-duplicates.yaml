@@ -40,6 +40,9 @@ keeper:
   # A cloud copy can turn greyed out after the plan is made (62 of them did in the first full run),
   # so the script re-reads the keeper right before each delete and stops if it fails these.
   unavailable_cloud: "^(no longer available|removed|error|ineligible)$"
+  # Ghost entries have no file on disk and no copy in the cloud (sync leaves them behind, 789 on
+  # 2026-12-27). They can never be kept, but are deleted when their group has a usable keeper.
+  ghost_cloud: "^unknown$"
   require_enabled: true              # an unchecked track is greyed out and never plays
 
 # Ties inside one rank, applied in order. order: desc = bigger first.
