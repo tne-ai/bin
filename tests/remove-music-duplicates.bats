@@ -116,15 +116,16 @@ run_script() {
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
 	# ids: 3 matched AAC kept; 1 (waiting mp3), 2,7 (uploaded mp3) and 8 (uploaded AAC, same rank but later) deleted; 4 other length; 5 protected; 6 singleton
-	# 24 is a waiting AAC (cloud unknown) deleted for matched AAC 25; purchased AAC 26 is protected and never grouped
+	# 24 is a waiting AAC (cloud unknown) deleted for matched AAC 25; purchased AAC 26 (local .m4a) is an owned AAC that competes with matched 27 like any other
 	# 22 is a ghost (no file, no cloud copy) so it is deleted and the real MP3 23 is kept
 	# 20 is an unchecked (greyed-out) AAC so it is never the keeper and MP3 21 is kept
 	# 10 cloud-only matched AAC is kept and its local MP3 11 deleted; 12 is .m4p so MP3 13 is kept; 16 is local .m4a (unlocked) so it is kept over MP3 17; 18 is .xyz so MP3 19 is kept
 	# 39 matched AAC 256 beats MP3 384 (Apple's own 256 kbps copy, never compared by bit rate); 41 uploaded AAC 256 (366 as MP3) loses to MP3 384 (42)
+	# 43 is a purchased local .m4a (owned, unlocked) and beats MP3 44; 45 (cloud-only) and 47 (.m4p locked) cannot be kept, so the MP3 is kept and they are left alone
 	# 34 is a 128 kbps uploaded AAC (183 as MP3) so the 320 kbps MP3 35 is kept; 36 is a 192 kbps AAC (274 as MP3) so it beats the 256 kbps MP3 37
 	# 30 is HLS media (protected, never grouped), 32 is AIFF (lossless, protected), 38 matches no rule
-	[[ "$output" == *'"keep":[3,10,13,14,16,19,21,23,25,35,36,39,42]'* ]]
-	[[ "$output" == *'"losers":[1,2,7,8,11,15,17,22,24,34,37,40,41]'* ]]
+	[[ "$output" == *'"keep":[3,10,13,14,16,19,21,23,25,26,35,36,39,42,43,46,48]'* ]]
+	[[ "$output" == *'"losers":[1,2,5,7,8,11,15,17,22,24,27,34,37,40,41,44]'* ]]
 }
 
 # bats test_tags=unit
@@ -144,8 +145,8 @@ run_script() {
 	sed 's/require_local_file: false/require_local_file: true/' "$SRC_DIR/remove-music-duplicates.yaml" | yq -o=json >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"keep":[3,11,13,15,16,19,21,23,25,35,36,39,42]'* ]]
-	[[ "$output" == *'"losers":[1,2,7,8,17,22,24,34,37,40,41]'* ]]
+	[[ "$output" == *'"keep":[3,11,13,15,16,19,21,23,25,26,35,36,39,42,43,46,48]'* ]]
+	[[ "$output" == *'"losers":[1,2,5,7,8,17,22,24,27,34,37,40,41,44]'* ]]
 }
 
 # bats test_tags=unit
@@ -156,8 +157,8 @@ run_script() {
 	sed 's/\(name: matched-aac.*\)rank: 0}/\1rank: 5}/' "$SRC_DIR/remove-music-duplicates.yaml" | yq -o=json >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"keep":[8,10,13,14,16,19,21,23,24,35,36,39,42]'* ]]
-	[[ "$output" == *'"losers":[1,2,3,7,11,15,17,22,25,34,37,40,41]'* ]]
+	[[ "$output" == *'"keep":[5,10,13,14,16,19,21,23,24,26,35,36,39,42,43,46,48]'* ]]
+	[[ "$output" == *'"losers":[1,2,3,7,8,11,15,17,22,25,27,34,37,40,41,44]'* ]]
 }
 
 # bats test_tags=unit
@@ -209,7 +210,7 @@ run_script() {
 	yq -o=json "$SRC_DIR/remove-music-duplicates.yaml" >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"groups":10'* ]]
+	[[ "$output" == *'"groups":12'* ]]
 	[[ "$output" == *'"spot":5'* ]]
 	[[ "$output" == *'"spotKeepsFirst":true'* ]]
 }

@@ -241,7 +241,7 @@ function selftest(cfg) {
     T(2, 'MPEG audio file', 'uploaded', { bitRate: 128 }),
     T(3, 'Matched AAC audio file', 'matched'),
     T(4, 'MPEG audio file', 'uploaded', { duration: 300 }),            // different length: not a dup
-    T(5, 'Purchased AAC audio file', 'purchased'),                     // protected
+    T(5, 'Purchased AAC audio file', 'purchased'),                     // purchased, local file: an owned AAC like any other
     T(6, 'MPEG audio file', 'uploaded', { name: 'Other' }),            // singleton
     T(7, 'MPEG audio file', 'uploaded', { bitRate: 128, plays: 5 }),   // same rank/bitrate as #2 -> plays decide
     T(8, 'AAC audio file', 'uploaded'),                                // uploaded AAC: never considered
@@ -259,7 +259,7 @@ function selftest(cfg) {
     T(23, 'MPEG audio file', 'unknown', { name: 'Ghost' }),                           // the real MP3 is kept, the ghost deleted
     T(24, 'AAC audio file', 'unknown', { name: 'Wait', bitRate: 128, ext: 'm4a' }),   // waiting AAC goes ...
     T(25, 'AAC audio file', 'matched', { name: 'Wait', ext: 'm4a' }),                // ... when a matched AAC exists
-    T(26, 'Purchased AAC audio file', 'unknown', { name: 'Buy', ext: 'm4a' }),       // purchased: protected, never grouped
+    T(26, 'Purchased AAC audio file', 'unknown', { name: 'Buy', ext: 'm4a' }),       // purchased, local file: an owned AAC like any other
     T(27, 'AAC audio file', 'matched', { name: 'Buy', ext: 'm4a' }),
     T(30, 'HLS media', 'matched', { name: 'Stream', local: false, ext: '' }),         // streamed package: protected, never grouped
     T(31, 'MPEG audio file', 'uploaded', { name: 'Stream', bitRate: 320 }),
@@ -273,6 +273,12 @@ function selftest(cfg) {
     T(40, 'MPEG audio file', 'uploaded', { name: 'Apple', bitRate: 384 }),
     T(41, 'AAC audio file', 'uploaded', { name: 'Own', ext: 'm4a', bitRate: 256 }),    // uploaded AAC keeps its own bit rate: 366 loses to 384
     T(42, 'MPEG audio file', 'uploaded', { name: 'Own', bitRate: 384 }),
+    T(43, 'Purchased AAC audio file', 'unknown', { name: 'Bought', ext: 'm4a', bitRate: 256 }),  // purchased local .m4a: owned and unlocked, competes like any AAC
+    T(44, 'MPEG audio file', 'uploaded', { name: 'Bought', bitRate: 256 }),           // 256 AAC (366) beats 256 MP3
+    T(45, 'Purchased AAC audio file', 'purchased', { name: 'Bought2', local: false, ext: '' }), // cloud-only purchase: cannot be kept, never deleted
+    T(46, 'MPEG audio file', 'uploaded', { name: 'Bought2', bitRate: 320 }),          // the MP3 is kept, 45 is left alone
+    T(47, 'Purchased AAC audio file', 'unknown', { name: 'Bought3', ext: 'm4p' }),     // locked .m4p: never the keeper, never deleted
+    T(48, 'MPEG audio file', 'uploaded', { name: 'Bought3', bitRate: 320 }),
     T(38, 'Mystery audio', 'matched', { name: 'Mystery' }),                              // no rule: UNCLASSIFIED, never touched
     T(18, 'AAC audio file', 'matched', { name: 'Odd', ext: 'xyz' }),                   // extension not on the unlocked list
     T(19, 'MPEG audio file', 'uploaded', { name: 'Odd', bitRate: 320 }),

@@ -20,11 +20,12 @@ matched AAC was deleted against a 384 kbps MP3, and 457 tracks fell into the cat
    AAC at b kbps counts as an MP3 at b / `aac_efficiency` (0.7). 256 kbps AAC (366) beats
    320 kbps MP3 and loses to 384 kbps; 192 kbps AAC (274) beats 256 kbps MP3 and loses to
    320 kbps. Rank only orders copies of the same codec.
-3. **Every kind reaches a rule or an error.** Protect rules carry a `why`: video, Apple-owned
+3. **A purchased AAC is an owned file like any other.** `purchased-aac` ranks with the other AACs. A local `.m4a` is unlocked, so it may be kept or deleted exactly like an `.mp3`. A cloud-only or `.m4p` purchase cannot be kept, so it is left alone, never deleted.
+4. **Every kind reaches a rule or an error.** Protect rules carry a `why`: video, Apple-owned
    cloud status, purchased, protected and HLS kinds, lossless, and a blank kind (Music has
    not loaded its file details). The catch-all is gone. A track no rule matches is
    `UNCLASSIFIED`, is never touched, is listed in the summary, and the script exits 3.
-4. `-k` lists every kind and cloud status with the rule that handles it, so a new kind
+5. `-k` lists every kind and cloud status with the rule that handles it, so a new kind
    shows up as a row to classify.
 
 ## Evidence

@@ -30,6 +30,9 @@ quality:
 # in the library with the rule each one reaches, then add a rule for the new ones.
 rules:
   - {name: video, kind: video, protect: true, why: "video is not deduplicated"}
+  # A purchase with a file on disk is an owned, unlocked file like any other AAC (a .m4a is unlocked,
+  # a .m4p is not, see keeper). A cloud-only or locked one cannot be the keeper and is left alone.
+  - {name: purchased-aac, kind: "^Purchased AAC", rank: 0}
   - {name: apple-owned, cloud: "purchased|subscription|prerelease|no ?longer", protect: true, why: "Apple holds it"}
   # Copy-protected or streamed kinds: Purchased/Protected (FairPlay), Apple Music downloads and
   # HLS media (a streamed .movpkg package, FairPlay-encrypted, no standalone file).
