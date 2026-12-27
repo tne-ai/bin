@@ -37,6 +37,10 @@ keeper:
   require_local_file: false          # true: only a file on disk can be kept
   cloud_copy: "^(matched|uploaded)$" # cloud status that counts as a copy held in the cloud
   unlocked_extensions: [m4a, mp3, aac, flac, wav, aif, aiff, alac]  # DRM-free; .m4p is not here
+  # A cloud copy can turn greyed out after the plan is made (62 of them did in the first full run),
+  # so the script re-reads the keeper right before each delete and stops if it fails these.
+  unavailable_cloud: "^(no longer available|removed|error|ineligible)$"
+  require_enabled: true              # an unchecked track is greyed out and never plays
 
 # Ties inside one rank, applied in order. order: desc = bigger first.
 tiebreak:

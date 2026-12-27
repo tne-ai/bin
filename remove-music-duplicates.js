@@ -60,6 +60,9 @@ function compareBy(cfg) {
 // required) a copy held in the cloud, and an extension that is not copy protected. Tracks that fail are left alone, never deleted.
 function eligible(t, cfg) {
   var k = cfg.keeper || {};
+  // a cloud copy Apple no longer serves, or an unchecked track, is greyed out and will not play
+  if (k.unavailable_cloud && new RegExp(k.unavailable_cloud, 'i').test(String(t.cloud || ''))) return false;
+  if (k.require_enabled && t.enabled === false) return false;
   if (t.local !== true) {
     // no file on disk: fine only if the cloud holds the copy and local files are not required
     if (k.require_local_file) return false;
@@ -165,6 +168,8 @@ function selftest(cfg) {
     T(15, 'MPEG audio file', 'uploaded', { name: 'Mpeg4', bitRate: 320 }),
     T(16, 'AAC audio file', 'matched', { name: 'M4a', ext: 'm4a' }),                   // local .m4a is unlocked: may be the keeper
     T(17, 'MPEG audio file', 'uploaded', { name: 'M4a', bitRate: 320 }),
+    T(20, 'AAC audio file', 'matched', { name: 'Off', ext: 'm4a', enabled: false }),    // unchecked: greyed out, never the keeper
+    T(21, 'MPEG audio file', 'uploaded', { name: 'Off', bitRate: 320 }),
     T(18, 'AAC audio file', 'matched', { name: 'Odd', ext: 'xyz' }),                   // extension not on the unlocked list
     T(19, 'MPEG audio file', 'uploaded', { name: 'Odd', bitRate: 320 }),
   ], cfg);
@@ -191,12 +196,12 @@ function run(argv) {
   var f = {
     id: tr.id(), name: tr.name(), artist: tr.artist(), album: tr.album(),
     duration: tr.duration(), bitRate: tr.bitRate(), plays: tr.playedCount(),
-    added: tr.dateAdded(), kind: tr.kind(), cloud: tr.cloudStatus()
+    added: tr.dateAdded(), kind: tr.kind(), cloud: tr.cloudStatus(), enabled: tr.enabled()
   };
   var tracks = f.id.map(function (_, i) {
     return { id: f.id[i], name: f.name[i], artist: f.artist[i], album: f.album[i],
              duration: f.duration[i] || 0, bitRate: f.bitRate[i] || 0, plays: f.plays[i] || 0,
-             added: f.added[i], kind: f.kind[i], cloud: f.cloud[i] };
+             added: f.added[i], kind: f.kind[i], cloud: f.cloud[i], enabled: f.enabled[i] };
   });
 
   // Optional filter. A group is keyed by name, artist and album, so filtering here keeps groups whole.
@@ -239,6 +244,10 @@ function run(argv) {
       try { title = String(ref.name()); } catch (e) { title = ''; }
       try {
         if (!inLib(kp.id)) throw new Error('keeper ' + kp.id + ' missing before delete');
+        // the keeper's state can change after the plan was made: re-read it and stop if it is greyed out now
+        var kref = lib.tracks.byId(kp.id), kcloud = String(kref.cloudStatus());
+        if (!eligible(Object.assign({}, kp, { cloud: kcloud, enabled: kref.enabled() }), cfg))
+          throw new Error('keeper ' + kp.id + ' is no longer usable (cloud status ' + kcloud + ')');
         // trash the file ourselves (recoverable) so Music has no "move to Trash?" prompt to ask
         if (where !== 'cloud-only' && !$.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError(
               $.NSURL.fileURLWithPath(where.replace(/^file:\/\//, '')), null, $()))
