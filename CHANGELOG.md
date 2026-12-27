@@ -4,6 +4,10 @@
 
 ### Added
 
+- `install.sh -T min|default|max` and the `INSTALL_TIER` variable choose the install
+  size, using the shared helpers in `lib-install.sh`. The browser, messaging and
+  pomodoro installs now need `default` or higher. Bats tests in
+  `tests/install-sh-tier.bats`. Rule `r-cto-dev216-install-tiers`.
 - `bump-submodule-pointers.sh`: find submodules whose `origin/main` is ahead of the
   pointer an umbrella repo records, walk the chain depth first, and open one PR
   that bumps them. Dry run by default; `-y` applies; never merges. Bats tests in

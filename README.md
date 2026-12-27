@@ -51,6 +51,29 @@ bash install.sh        # 1Password, chezmoi dotfiles, zsh, git tools, SSH config
 `install.sh` is **dev-only** — it assumes tne-plugins is already installed and
 `p-cio-install0-bootstrap` has run. It adds tooling the platform itself does not need.
 
+### Install tiers
+
+`install.sh` and `user-install.sh` take one flag, `-T min|default|max`, modelled on
+rustup profiles. The `INSTALL_TIER` environment variable does the same, and the flag
+wins. There are no short aliases.
+
+| Tier      | In `install.sh`                                                                   |
+| --------- | --------------------------------------------------------------------------------- |
+| `min`     | The core install. Skips Chrome, Brave, messaging apps and pomodoro                |
+| `default` | `min` plus Chrome, Brave, Signal, WeChat, WhatsApp, messaging and pomodoro        |
+| `max`     | `default` plus the optional extras in `user-install.sh`. May break if one is gone |
+
+```bash
+bash install.sh -T min        # smallest working set
+INSTALL_TIER=max bash install.sh
+```
+
+A bad value is rejected before anything installs. `install.sh` passes the tier on to
+`user-install.sh` through the environment. `-m` still means macOS system update here.
+The helpers (`install_tier_set`, `install_tier_at_least`) live in `lib/lib-install.sh`.
+The design and the `max` risk are in `lib/plans/2026-12-26-install-tiers.md`, under the
+rule `r-cto-dev216-install-tiers`.
+
 ### What lives where
 
 | Layer         | Location           | Contains                                             |
@@ -157,6 +180,7 @@ once in your `.envrc` (for example `~/ws/git/src/.envrc`):
 | Variable                                          | Used by                                                      | Meaning                                                        |
 | ------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------- |
 | `OP_VAULT_DEVOPS`                                 | `install-ai.sh`, `start-litellm.sh`                          | 1Password vault for dev and API secrets                        |
+| `INSTALL_TIER`                                    | `install.sh`, `user-install.sh`                              | install size: `min`, `default` or `max` (default `default`)    |
 | `OP_VAULT_PRIVATE`                                | `install.sh`, `login-container-registry.sh`                  | personal vault (default `Private`)                             |
 | `OP_VAULT_FINANCE`                                | `install-ai-data.sh`                                         | vault holding the data git-crypt key                           |
 | `OP_VAULT_TNE`                                    | `azure-1password-setup.sh`                                   | vault holding Azure credentials                                |
