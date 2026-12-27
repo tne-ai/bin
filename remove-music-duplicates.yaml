@@ -21,6 +21,8 @@ rules:
   # Quality equivalence (informal, Hydrogenaudio): AAC 256 kbps is kept over MP3 up to 320 kbps,
   # so an MP3 at 320 ranks below an AAC at 256. Edit the bounds here to change that judgement.
   - {name: matched-aac, kind: "AAC|MPEG-4 audio", cloud: "^matched$", min_bitrate: 256, rank: 0}
+  # An uploaded AAC at 256 kbps or more is kept over any MP3 (same quality judgement as above).
+  - {name: uploaded-aac, kind: "AAC|MPEG-4 audio", cloud: "^uploaded$", min_bitrate: 256, rank: 0}
   - {name: uploaded-mp3, kind: "MPEG audio|MP3", cloud: "^uploaded$", max_bitrate: 320, rank: 1}
   - {name: other-mp3, kind: "MPEG audio|MP3", max_bitrate: 320, rank: 2}
   # uploaded AAC, MPEG-4, HLS ...: no preference stated, so keep them all
