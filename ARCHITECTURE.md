@@ -43,11 +43,16 @@ Music.app --JXA--> tracks --> group (name+artist+album, length) --> rank by tabl
 - **Every delete is validated.** Per track, apply mode confirms the keeper is still in
   the library, deletes, then confirms the entry is gone and the keeper remains. It
   stops at the first failure. The log records the keeper's id, kind and cloud status.
-- **Quality equivalence is data.** `min_bitrate` and `max_bitrate` on a rule
-  encode that AAC 256 kbps is kept over MP3 up to 320 kbps.
+- **Quality is data.** The `quality` block holds `aac_efficiency` (0.7: an AAC at b kbps
+  counts as an MP3 at b / 0.7) and `matched_cloud` (a matched AAC always wins, because Apple
+  supplies it at 256 kbps from its own master). See
+  `plans/2026-12-27-music-dedupe-quality-and-rules.md`.
+- **No silent catch-all.** A track no rule matches is UNCLASSIFIED: never touched, listed in
+  the summary, exit 3. `-k` prints every kind and cloud status with its rule.
 - **The table decides the keeper.** The JS has no rule about AAC or MP3. A
   first-match rule list sets `rank` or `protect`; `tiebreak` orders ties.
-  Anything no rule matches is protected, so a gap in the table never deletes.
+  Anything no rule matches is UNCLASSIFIED and never deleted, so a gap in the table
+  never deletes.
   Actions in the CSV are KEEP, DELETE and LEAVE.
 - **YAML in, JSON to JXA.** JXA has no YAML parser, so the wrapper converts with
   `yq -o=json`.

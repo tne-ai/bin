@@ -16,10 +16,14 @@ duration_tolerance_s: 10
 # sound, so an AAC at b kbps counts as an MP3 at b / aac_efficiency. 256 kbps AAC (366 as MP3)
 # beats 320 kbps MP3; 192 kbps AAC (274) loses to 320 and beats 256. When a group holds both
 # codecs the better one is tried first as the keeper; rank only orders copies of the same codec.
+# Exception, matched_cloud: Apple delivers a matched song as 256 kbps iTunes Plus AAC from its own
+# master and never compares it with your file's bit rate, so a matched AAC beats any MP3.
+# Sources and the decision: plans/2026-12-27-music-dedupe-quality-and-rules.md
 # Informal evidence, see remove-music-duplicates.sh header and the Hydrogenaudio link above.
 quality:
   aac_kind: "AAC|MPEG-4 audio"
   aac_efficiency: 0.7
+  matched_cloud: "^matched$"
 
 # why: says what a protect rule protects. A track no rule matches is UNCLASSIFIED: never touched,
 # counted in the summary, and the script exits 3. Run -k to list every kind and cloud status

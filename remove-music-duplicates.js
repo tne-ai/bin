@@ -51,10 +51,14 @@ function mp3Equivalent(t, cfg) {
 }
 
 // When a group holds both codecs, the one with the better usable copy goes first (AAC wins a tie).
+// A matched AAC (cloud status per cfg.quality.matched_cloud) always goes first: Apple delivers matched
+// songs as 256 kbps iTunes Plus from its own master and never compares them with your file's bit rate.
 function aacFirst(cluster, cfg) {
-  var aac = -1, other = -1;
+  var aac = -1, other = -1, q0 = cfg.quality || {};
+  var matched = q0.matched_cloud ? new RegExp(q0.matched_cloud, 'i') : null;
   cluster.forEach(function (t) {
     if (!eligible(t, cfg)) return;
+    if (matched && isAac(t, cfg) && matched.test(String(t.cloud || ''))) aac = Infinity;
     var q = mp3Equivalent(t, cfg);
     if (isAac(t, cfg)) aac = Math.max(aac, q); else other = Math.max(other, q);
   });
@@ -261,10 +265,14 @@ function selftest(cfg) {
     T(31, 'MPEG audio file', 'uploaded', { name: 'Stream', bitRate: 320 }),
     T(32, 'AIFF audio file', 'unknown', { name: 'Lossless', ext: 'aif', bitRate: 1411 }),   // lossless: protected
     T(33, 'MPEG audio file', 'uploaded', { name: 'Lossless', bitRate: 320 }),
-    T(34, 'AAC audio file', 'matched', { name: 'Low', ext: 'm4a', bitRate: 128 }),     // 128 AAC = 183 as MP3: the 320 MP3 is better
+    T(34, 'AAC audio file', 'uploaded', { name: 'Low', ext: 'm4a', bitRate: 128 }),     // 128 AAC = 183 as MP3: the 320 MP3 is better
     T(35, 'MPEG audio file', 'uploaded', { name: 'Low', bitRate: 320 }),
-    T(36, 'AAC audio file', 'matched', { name: 'Mid', ext: 'm4a', bitRate: 192 }),     // 192 AAC = 274 as MP3: beats a 256 MP3
+    T(36, 'AAC audio file', 'uploaded', { name: 'Mid', ext: 'm4a', bitRate: 192 }),     // 192 AAC = 274 as MP3: beats a 256 MP3
     T(37, 'MPEG audio file', 'uploaded', { name: 'Mid', bitRate: 256 }),
+    T(39, 'AAC audio file', 'matched', { name: 'Apple', ext: 'm4a', bitRate: 256 }),   // matched AAC beats any MP3, even 384 (256/0.7 = 366)
+    T(40, 'MPEG audio file', 'uploaded', { name: 'Apple', bitRate: 384 }),
+    T(41, 'AAC audio file', 'uploaded', { name: 'Own', ext: 'm4a', bitRate: 256 }),    // uploaded AAC keeps its own bit rate: 366 loses to 384
+    T(42, 'MPEG audio file', 'uploaded', { name: 'Own', bitRate: 384 }),
     T(38, 'Mystery audio', 'matched', { name: 'Mystery' }),                              // no rule: UNCLASSIFIED, never touched
     T(18, 'AAC audio file', 'matched', { name: 'Odd', ext: 'xyz' }),                   // extension not on the unlocked list
     T(19, 'MPEG audio file', 'uploaded', { name: 'Odd', bitRate: 320 }),

@@ -9,7 +9,10 @@
   `remove-music-duplicates.yaml`, which also lists the unlocked file types. Dry run
   by default; `-f` backs up the library and deletes at most `-l` tracks, checking the
   keeper around each delete. `-a ARTIST`, `-b ALBUM`, `-s` spot check and `-o` CSV
-  report. Bats tests in `tests/remove-music-duplicates.bats`.
+  report. Bats tests in `tests/remove-music-duplicates.bats`. A matched AAC always beats
+  an MP3 (Apple supplies it at 256 kbps); other AAC counts as an MP3 at bit rate / 0.7;
+  video, Apple-owned, HLS, lossless and blank-kind tracks are protected; a kind no rule
+  matches is UNCLASSIFIED (exit 3); `-k` lists kinds and cloud statuses. ADRs in `plans/`.
 - `bump-submodule-pointers.sh`: find submodules whose `origin/main` is ahead of the
   pointer an umbrella repo records, walk the chain depth first, and open one PR
   that bumps them. Dry run by default; `-y` applies; never merges. Bats tests in
