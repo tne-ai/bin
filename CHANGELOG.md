@@ -4,6 +4,12 @@
 
 ### Added
 
+- `remove-music-duplicates.sh`: remove duplicate Apple Music tracks, keeping Matched
+  AAC over Uploaded MP3 over other MP3. The keep order is the table in
+  `remove-music-duplicates.yaml`, which also lists the unlocked file types. Dry run
+  by default; `-f` backs up the library and deletes at most `-l` tracks, checking the
+  keeper around each delete. `-a ARTIST`, `-b ALBUM`, `-s` spot check and `-o` CSV
+  report. Bats tests in `tests/remove-music-duplicates.bats`.
 - `bump-submodule-pointers.sh`: find submodules whose `origin/main` is ahead of the
   pointer an umbrella repo records, walk the chain depth first, and open one PR
   that bumps them. Dry run by default; `-y` applies; never merges. Bats tests in
