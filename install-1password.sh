@@ -273,7 +273,7 @@ op_cli_integration_ready() {
 # When not granted, System Events refuses to read 1Password's AX tree and
 # all clicks silently no-op.
 op_accessibility_granted() {
-	osascript -e 'tell application "System Events" to UI elements enabled' 2>/dev/null | grep true >/dev/null
+	grep -q true < <(osascript -e 'tell application "System Events" to UI elements enabled' 2>/dev/null)
 }
 
 # op_open_developer_pane: ensure Settings is open and Developer pane is
@@ -338,30 +338,32 @@ op_open_developer_pane() {
 
 	# Confirm Developer pane is rendered: SSH-related checkbox should be present.
 	for _ in 1 2 3 4 5; do
-		osascript 2>/dev/null <<-'APPLESCRIPT' | grep yes >/dev/null && return 0
-			tell application "System Events"
-				tell process "1Password"
-					set sw to missing value
-					repeat with w in (every window)
-						try
-							if (name of w) is "Settings" then
-								set sw to w
-								exit repeat
-							end if
-						end try
-					end repeat
-					if sw is missing value then return "no"
-					set elts to entire contents of sw
-					repeat with i from 1 to (count of elts)
-						set elt to item i of elts
-						try
-							if ((class of elt) as string is "checkbox") and ((name of elt) as string is "Use the SSH Agent") then return "yes"
-						end try
-					end repeat
-					return "no"
+		grep -q yes < <(
+			osascript 2>/dev/null <<-'APPLESCRIPT'
+				tell application "System Events"
+					tell process "1Password"
+						set sw to missing value
+						repeat with w in (every window)
+							try
+								if (name of w) is "Settings" then
+									set sw to w
+									exit repeat
+								end if
+							end try
+						end repeat
+						if sw is missing value then return "no"
+						set elts to entire contents of sw
+						repeat with i from 1 to (count of elts)
+							set elt to item i of elts
+							try
+								if ((class of elt) as string is "checkbox") and ((name of elt) as string is "Use the SSH Agent") then return "yes"
+							end try
+						end repeat
+						return "no"
+					end tell
 				end tell
-			end tell
-		APPLESCRIPT
+			APPLESCRIPT
+		) && return 0
 		sleep 0.5
 	done
 	return 1

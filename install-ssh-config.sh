@@ -137,7 +137,7 @@ if in_os mac; then
 	log_verbose "checking for secrets in ssh-add -l"
 	for secret in "${SECRET[@]}"; do
 		log_verbose "looking for $secret"
-		if ! ssh-add -l | cut -d ' ' -f 3 | grep -q "^$secret$"; then
+		if ! grep -q "^$secret$" < <(ssh-add -l | cut -d ' ' -f 3); then
 			log_verbose "could not find $secret so adding to keychain"
 			log_verbose "adding to the MacOS keychain and will be unlocked by user login"
 			log_verbose "access all keys by ssh-add --apple-use-keychain in .profile"

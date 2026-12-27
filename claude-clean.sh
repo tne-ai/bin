@@ -150,7 +150,7 @@ else
 	if [[ -n $orphan_pids ]]; then
 		log_verbose "Killing orphaned node processes reparented to PID 1"
 		for opid in $orphan_pids; do
-			if ps -p "$opid" -o args= 2>/dev/null | grep -qi -E "claude|anthropic"; then
+			if grep -qi -E "claude|anthropic" < <(ps -p "$opid" -o args= 2>/dev/null); then
 				log_verbose "Killing orphaned process $opid"
 				kill "-$KILL_SIGNAL" "$opid" 2>/dev/null || true
 			fi

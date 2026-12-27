@@ -116,7 +116,7 @@ for U in "$@"; do
 	# Note: Gmail cannot be transferred via datatransfer, only Drive and Calendar
 	gam create transfer "$U" "calendar,gdrive" "$ARCHIVIST" wait "$WAIT_INTERVAL" "$WAIT_ATTEMPTS"
 	log_verbose "see if they completed"
-	if gam print transfers olduser "$U" status inprogress | grep "In Progress" >/dev/null; then
+	if grep -q "In Progress" < <(gam print transfers olduser "$U" status inprogress); then
 		log_error 2 "Stuck transfers"
 	fi
 

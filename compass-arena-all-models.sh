@@ -80,7 +80,7 @@ while IFS= read -r model; do
 	elif [[ "$STATUS" == "429" ]]; then
 		VERDICT="skip"
 		REASON="rate limited"
-	elif echo "$BODY" | grep -qi "missing credentials\|no.*api.*key\|not.*configured"; then
+	elif grep -qi "missing credentials\|no.*api.*key\|not.*configured" <<<"$BODY"; then
 		VERDICT="skip"
 		REASON="no credentials configured for this backend"
 	else

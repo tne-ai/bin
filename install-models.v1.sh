@@ -826,7 +826,7 @@ ollama_action() {
 		# if you want to pull but not enough room skip it unless forced
 		log_verbose "$action model $model"
 		if [[ $action == rm ]]; then
-			if ! ollama ls "$model" | tail -n +2 | grep -q "^${model}[[:space:]]"; then
+			if ! grep -q "^${model}[[:space:]]" < <(ollama ls "$model" | tail -n +2); then
 				log_verbose "$model already removed"
 				continue
 			fi

@@ -121,7 +121,7 @@ fi
 if in_linux ubuntu && version_gte "$(linux_version)" 20; then
 
 	log_verbose "Modern Ubuntu great than 20 with nVidia installs not nouveau"
-	if ! command -v ubuntu-drivers >/dev/null || ! ubuntu-drivers devices | grep -iq nvidia; then
+	if ! command -v ubuntu-drivers >/dev/null || ! grep -iq nvidia < <(ubuntu-drivers devices); then
 		log_exit "On Ubuntu but no NVidia drivers available"
 	fi
 	if $VERBOSE; then
@@ -151,7 +151,7 @@ elif in_linux ubuntu; then
 	sudo update-pciids
 	log_verbose model parsing from lspci make sure to get only digits
 	# https://stackoverflow.com/questions/16618371/using-awk-to-grab-only-numbers-from-a-string
-	CONFIG=$(lspci | grep -m 1 "VGA.*NVIDIA")
+	CONFIG=$(grep -m 1 "VGA.*NVIDIA" < <(lspci))
 	log_verbose "got nvidia configuration $CONFIG"
 	if [[ $CONFIG =~ "GTX TITAN X" ]]; then
 		MODEL=${MODEL:-10}
@@ -190,7 +190,7 @@ elif in_linux ubuntu; then
 			sudo apt-get update
 		fi
 		# http://askubuntu.com/questions/319307/reliably-check-if-a-package-is-installed-or-not
-		if dpkg-query -W -f'${Status}' 'nvidia-*' | grep -q "ok installed"; then
+		if grep -q "ok installed" < <(dpkg-query -W -f'${Status}' 'nvidia-*'); then
 			log_warning nvidia driver already installed
 			log_warning You should sudo apt-get remove --purge nvidia-*
 			log_warning "and then reboot and run this script"
@@ -222,7 +222,7 @@ elif in_linux debian; then
 	# sudo dpkg --add-architecture i386
 	package_install nvidia-detect
 	# with multiple cards just take the first driver recommendation
-	DRIVER=$(nvidia-detect | grep -m 1 -o "nvidia.*-driver")
+	DRIVER=$(grep -m 1 -o "nvidia.*-driver" < <(nvidia-detect))
 	log_verbose "nvidia-driver says install $DRIVER"
 	log_verbose "installing proprietary nvidia driver"
 	package_install firmware-linux "$DRIVER" nvidia-settings nvidia-xconfig

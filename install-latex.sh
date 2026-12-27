@@ -88,7 +88,7 @@ fi
 
 #source "$HOME/.profile"
 # use the path now
-echo "$PATH" | grep -q "/Library/TeX/texbin" || PATH="/Library/TeX/texbin:$PATH"
+grep -q "/Library/TeX/texbin" <<<"$PATH" || PATH="/Library/TeX/texbin:$PATH"
 
 log_verbose "update tlmgr"
 sudo tlmgr update --self

@@ -577,7 +577,7 @@ if [[ $NEW_HOSTNAME != "$HOSTNAME" ]]; then
 fi
 
 if ! groups | grep docker; then
-	if sudo service iam-key status | grep running >/dev/null; then
+	if grep -q running < <(sudo service iam-key status); then
 		log_warning "$USER is not in group docker"
 		log_warning edit the /etc/opt/tongfamily/iam-key.conf.yml to allow docker
 		log_warning and also sudo, sudonopass and sambashare

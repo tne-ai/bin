@@ -173,7 +173,7 @@ package_install "${PACKAGE[@]}"
 pipx_install "${PYTHON_PACKAGE[@]}"
 
 log_verbose "check if gh is authenticated"
-if ! gh auth status 2>/dev/null | grep "Logged in" >/dev/null; then
+if ! grep -q "Logged in" < <(gh auth status 2>/dev/null); then
 	# We deliberately pass --git-protocol https here even though we want git
 	# to use SSH. Reason: --git-protocol ssh triggers an interactive
 	# "Generate a new SSH key to add to your GitHub account? (Y/n)" prompt
@@ -221,7 +221,7 @@ log_verbose "GH_ORG=$GH_ORG"
 # Set GH_USER in ~/ws/git/src/.envrc to change the approver account.
 # Per r-cto-dev126 Principle VII: pick the option that automates future instances.
 GH_APPROVER="${GH_APPROVER:-tne-ops}"
-if ! gh auth status 2>/dev/null | grep "$GH_APPROVER" >/dev/null; then
+if ! grep -q "$GH_APPROVER" < <(gh auth status 2>/dev/null); then
 	log_verbose "Setting up $GH_APPROVER as secondary gh account for PR approvals"
 	echo ""
 	echo "==> Second GitHub account setup ($GH_APPROVER)"
