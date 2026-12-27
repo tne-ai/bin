@@ -8,8 +8,9 @@
 ## duration test only guards one title twice on one album ("Intro"), and re-encodes of one
 ## song differ by seconds (seen 1.2 s and 2.0 s). See plans/2026-12-27-music-dedupe-tolerance.md.
 ## Which copy to keep is a table, remove-music-duplicates.yaml (r-cto-dev123), default order:
-##   Matched AAC > Uploaded MP3 > other MP3 (waiting etc.); other types and
-##   purchased / Apple Music subscription tracks are never touched.
+##   Matched AAC > Uploaded MP3 > other MP3 (waiting etc.), unless the MP3 is the better sound:
+##   AAC counts as bit rate / 0.7. Purchased, Apple Music, HLS streams, lossless and video are
+##   never touched; a kind no rule matches is UNCLASSIFIED (listed, exit 3, -k shows them all).
 ## Dry run by default: the CSV goes to stdout (or -o file), the summary and a random
 ## spot check of -s groups go to stderr. -f backs up the library, then deletes at most -l.
 ##
@@ -44,6 +45,7 @@ trap 'exit $?' ERR
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
+KINDS="${KINDS:-false}"
 LIMIT="${LIMIT:-25}"
 REPORT="${REPORT:-""}"
 SPOT="${SPOT:-5}"
@@ -52,7 +54,7 @@ ALBUM="${ALBUM:-}"
 RULES="${RULES:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/remove-music-duplicates.yaml}"
 OPTIND=1
 export FLAGS="${FLAGS:-""}"
-while getopts "hdvnfa:b:l:o:r:s:" opt; do
+while getopts "hdvnfka:b:l:o:r:s:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -63,6 +65,8 @@ while getopts "hdvnfa:b:l:o:r:s:" opt; do
 			        -v verbose $($VERBOSE && echo "off" || echo "on")
 			        -n dry run: write the CSV report only (default)
 			        -f force: back up the library, then delete the DELETE rows
+			        -k kinds: list every kind and cloud status in the library, the rule each reaches
+			           and whether it is protect, compete or UNCLASSIFIED (no rule); changes nothing
 			        -a only artists containing this text, case-insensitive (default: all)
 			        -b only albums containing this text, case-insensitive (default: all)
 			        -l max tracks to delete per run (default: $LIMIT)
@@ -72,6 +76,7 @@ while getopts "hdvnfa:b:l:o:r:s:" opt; do
 
 			The keep order is the table in remove-music-duplicates.yaml (edit it, not the code).
 			Default: Matched AAC > Uploaded MP3 > other MP3; all else is never touched.
+			Tracks no rule matches are UNCLASSIFIED: never touched, listed in the summary, exit 3.
 
 			256 kbps AAC vs 320 kbps MP3 (informal evidence only):
 			    https://hydrogenaudio.org/index.php/topic,121579.0.html
@@ -97,6 +102,9 @@ while getopts "hdvnfa:b:l:o:r:s:" opt; do
 		;;
 	f)
 		FORCE=true
+		;;
+	k)
+		KINDS=true
 		;;
 	a)
 		ARTIST="$OPTARG"
@@ -146,7 +154,9 @@ trap 'rm -f "$RULES_JSON"; [[ -n $REPORT ]] || rm -f "$CSV"' EXIT
 yq -o=json "$RULES" >"$RULES_JSON" || log_error 1 "bad rules table $RULES"
 
 MODE=report
-if $FORCE; then
+if $KINDS; then
+	MODE=kinds
+elif $FORCE; then
 	MODE=apply
 	mac_music_backup >/dev/null || log_error 1 "library backup failed, not deleting"
 fi
@@ -156,3 +166,5 @@ log_verbose "mode=$MODE limit=$LIMIT spot=$SPOT artist=${ARTIST:-*} album=${ALBU
 SUMMARY="$(mac_jxa "$SCRIPT_DIR/remove-music-duplicates.js" "$MODE" "$RULES_JSON" "$CSV" "$LIMIT" "$SPOT" "$ARTIST" "$ALBUM")"
 echo "$SUMMARY" >&2
 if [[ -z $REPORT ]]; then cat "$CSV"; fi
+# a kind no rule covers is an error to fix in the table, not something to ignore
+if [[ $SUMMARY == *UNCLASSIFIED* ]]; then exit 3; fi

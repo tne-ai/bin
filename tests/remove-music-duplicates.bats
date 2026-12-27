@@ -120,8 +120,20 @@ run_script() {
 	# 22 is a ghost (no file, no cloud copy) so it is deleted and the real MP3 23 is kept
 	# 20 is an unchecked (greyed-out) AAC so it is never the keeper and MP3 21 is kept
 	# 10 cloud-only matched AAC is kept and its local MP3 11 deleted; 12 is .m4p so MP3 13 is kept; 16 is local .m4a (unlocked) so it is kept over MP3 17; 18 is .xyz so MP3 19 is kept
-	[[ "$output" == *'"keep":[3,10,13,14,16,19,21,23,25]'* ]]
-	[[ "$output" == *'"losers":[1,2,7,8,11,15,17,22,24]'* ]]
+	# 34 is a 128 kbps AAC (183 as MP3) so the 320 kbps MP3 35 is kept; 36 is a 192 kbps AAC (274 as MP3) so it beats the 256 kbps MP3 37
+	# 30 is HLS media (protected, never grouped), 32 is AIFF (lossless, protected), 38 matches no rule
+	[[ "$output" == *'"keep":[3,10,13,14,16,19,21,23,25,35,36]'* ]]
+	[[ "$output" == *'"losers":[1,2,7,8,11,15,17,22,24,34,37]'* ]]
+}
+
+# bats test_tags=unit
+@test "remove-music-duplicates.js: a track no rule matches is UNCLASSIFIED and never grouped" {
+	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only (osascript)"
+	command -v yq >/dev/null || skip "yq needed"
+	yq -o=json "$SRC_DIR/remove-music-duplicates.yaml" >"$T/rules.json"
+	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *'"unclassified":[["UNCLASSIFIED","UNCLASSIFIED","no rule matches this kind and cloud status","Mystery audio","matched",1]]'* ]]
 }
 
 # bats test_tags=unit
@@ -131,20 +143,20 @@ run_script() {
 	sed 's/require_local_file: false/require_local_file: true/' "$SRC_DIR/remove-music-duplicates.yaml" | yq -o=json >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"keep":[3,11,13,15,16,19,21,23,25]'* ]]
-	[[ "$output" == *'"losers":[1,2,7,8,17,22,24]'* ]]
+	[[ "$output" == *'"keep":[3,11,13,15,16,19,21,23,25,35,36]'* ]]
+	[[ "$output" == *'"losers":[1,2,7,8,17,22,24,34,37]'* ]]
 }
 
 # bats test_tags=unit
 @test "remove-music-duplicates.js: the rules table, not code, decides the keeper" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only (osascript)"
 	command -v yq >/dev/null || skip "yq needed"
-	# demote matched AAC below the MP3s: id 7 (uploaded MP3, most plays) is kept
-	sed 's/rank: 0}/rank: 5}/' "$SRC_DIR/remove-music-duplicates.yaml" | yq -o=json >"$T/rules.json"
+	# demote matched AAC below uploaded AAC and waiting AAC: 8 (uploaded AAC) beats 3, and 24 (waiting AAC) beats 25
+	sed 's/\(name: matched-aac.*\)rank: 0}/\1rank: 5}/' "$SRC_DIR/remove-music-duplicates.yaml" | yq -o=json >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"losers":[1,2,3,8,10,14,16,22,25]'* ]]
-	[[ "$output" == *'"keep":[7,11,13,15,17,19,21,23,24]'* ]]
+	[[ "$output" == *'"keep":[8,10,13,14,16,19,21,23,24,35,36]'* ]]
+	[[ "$output" == *'"losers":[1,2,3,7,11,15,17,22,25,34,37]'* ]]
 }
 
 # bats test_tags=unit
@@ -196,7 +208,28 @@ run_script() {
 	yq -o=json "$SRC_DIR/remove-music-duplicates.yaml" >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"groups":6'* ]]
+	[[ "$output" == *'"groups":8'* ]]
 	[[ "$output" == *'"spot":5'* ]]
 	[[ "$output" == *'"spotKeepsFirst":true'* ]]
+}
+
+# bats test_tags=unit
+@test "remove-music-duplicates: -k runs the kinds report, not a dedupe" {
+	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
+	run_script -k -o "$T/k.csv"
+	[ "$status" -eq 0 ]
+	grep -q " kinds " "$STUB_LOG"
+}
+
+# bats test_tags=unit
+@test "remove-music-duplicates: an UNCLASSIFIED summary makes the script exit 3" {
+	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
+	cat >"$T/bin/osascript" <<'STUB'
+#!/usr/bin/env bash
+printf 'action,id\n' >"$6"
+echo "1 UNCLASSIFIED tracks (never touched; add a rule)"
+STUB
+	run_script -o "$T/r.csv"
+	[ "$status" -eq 3 ]
+	[[ "$output" == *"UNCLASSIFIED"* ]]
 }

@@ -4,6 +4,7 @@
 // as JSON (the wrapper converts it with yq). Run directly:
 //   osascript -l JavaScript remove-music-duplicates.js report   rules.json out.csv [limit] [spot] [artist] [album]
 //   osascript -l JavaScript remove-music-duplicates.js apply    rules.json out.csv [limit] [spot] [artist] [album]
+//   osascript -l JavaScript remove-music-duplicates.js kinds    rules.json out.csv   # every kind and cloud status, and its rule
 //   osascript -l JavaScript remove-music-duplicates.js selftest rules.json   # no Music.app needed
 //
 // Duplicate = same name + artist + album (case/space-insensitive), durations within
@@ -34,16 +35,38 @@ function classify(t, cfg) {
     var r = cfg.rules[i];
     if (r._kind && !r._kind.test(String(t.kind || ''))) continue;
     if (r._cloud && !r._cloud.test(String(t.cloud || ''))) continue;
-    if (r.min_bitrate !== undefined && !(t.bitRate >= r.min_bitrate)) continue;
-    if (r.max_bitrate !== undefined && !(t.bitRate <= r.max_bitrate)) continue;
-    return { protect: !!r.protect, rank: r.rank === undefined ? 9 : r.rank, cls: r.name };
+    return { protect: !!r.protect, rank: r.rank === undefined ? 9 : r.rank, cls: r.name, why: r.why || '' };
   }
-  return { protect: true, rank: 9, cls: 'no-rule' };
+  // no rule matched: never touched, but reported so the table can be extended
+  return { protect: true, rank: 9, cls: UNCLASSIFIED, why: 'no rule matches this kind and cloud status' };
 }
 
-function compareBy(cfg) {
+var UNCLASSIFIED = 'UNCLASSIFIED';
+
+// AAC needs fewer bits than MP3 for the same sound: an AAC at b kbps counts as an MP3 at b / aac_efficiency
+function isAac(t, cfg) { return new RegExp((cfg.quality || {}).aac_kind || 'AAC', 'i').test(String(t.kind || '')); }
+function mp3Equivalent(t, cfg) {
+  var e = (cfg.quality || {}).aac_efficiency || 1;
+  return isAac(t, cfg) ? t.bitRate / e : t.bitRate;
+}
+
+// When a group holds both codecs, the one with the better usable copy goes first (AAC wins a tie).
+function aacFirst(cluster, cfg) {
+  var aac = -1, other = -1;
+  cluster.forEach(function (t) {
+    if (!eligible(t, cfg)) return;
+    var q = mp3Equivalent(t, cfg);
+    if (isAac(t, cfg)) aac = Math.max(aac, q); else other = Math.max(other, q);
+  });
+  return aac >= other;
+}
+
+function compareBy(cfg, cluster) {
+  var first = aacFirst(cluster, cfg);
   return function (a, b) {
-    var d = a._c.rank - b._c.rank;
+    var d = (isAac(a, cfg) === first ? 0 : 1) - (isAac(b, cfg) === first ? 0 : 1);
+    if (d) return d;
+    d = a._c.rank - b._c.rank;
     if (d) return d;
     var tb = cfg.tiebreak || [];
     for (var i = 0; i < tb.length; i++) {
@@ -121,7 +144,7 @@ function plan(tracks, cfg) {
     }
     clusters.forEach(function (c) {
       if (c.length < 2) return;
-      c.sort(compareBy(cfg));
+      c.sort(compareBy(cfg, c));
       var keeper = null;
       c.forEach(function (t) { if (!keeper && eligible(t, cfg)) keeper = t; });
       var hasDelete = false;
@@ -139,7 +162,7 @@ function plan(tracks, cfg) {
       });
     });
   });
-  return { rows: rows, losers: losers, keeperOf: keeperOf, groups: found };
+  return { rows: rows, losers: losers, keeperOf: keeperOf, groups: found, unclassified: unclassifiedPairs(tracks, cfg) };
 }
 
 // n random duplicate groups, KEEP first, so a human can check them in Music.app
@@ -152,6 +175,56 @@ function spotCheck(groups, n) {
              ' | ' + t.kind + ' | ' + t.cloud + ' | ' + t.bitRate + ' kbps | ' + Math.round(t.duration) + ' s | id ' + t.id;
     }).join('\n');
   });
+}
+
+// every kind + cloud status in the library with the rule it reaches, as CSV rows [header, ...]
+function kindsTable(tracks, cfg) {
+  var seen = {}, order = [];
+  tracks.forEach(function (t) {
+    var key = (t.kind || '') + '\u0000' + (t.cloud || '');
+    if (!seen[key]) { seen[key] = { kind: t.kind || '', cloud: t.cloud || '', n: 0, c: classify(t, cfg) }; order.push(key); }
+    seen[key].n++;
+  });
+  var rows = order.map(function (k) { return seen[k]; }).sort(function (a, b) {
+    return (a.c.cls === UNCLASSIFIED ? 0 : 1) - (b.c.cls === UNCLASSIFIED ? 0 : 1) || b.n - a.n;
+  });
+  return [['rule', 'state', 'why', 'kind', 'cloud', 'tracks']].concat(rows.map(function (r) {
+    return [r.c.cls, r.c.cls === UNCLASSIFIED ? 'UNCLASSIFIED' : (r.c.protect ? 'protect' : 'compete'), r.c.why, r.kind, r.cloud, r.n];
+  }));
+}
+
+// kind + cloud pairs no rule matches, with track counts
+function unclassifiedPairs(tracks, cfg) {
+  return kindsTable(tracks, cfg).slice(1).filter(function (r) { return r[1] === 'UNCLASSIFIED'; });
+}
+
+function readTracks(lib) {
+  var tr = lib.tracks;                     // includes cloud-only entries
+  var f = {
+    id: tr.id(), name: tr.name(), artist: tr.artist(), album: tr.album(),
+    duration: tr.duration(), bitRate: tr.bitRate(), plays: tr.playedCount(),
+    added: tr.dateAdded(), kind: tr.kind(), cloud: tr.cloudStatus(), enabled: tr.enabled()
+  };
+  return f.id.map(function (_, i) {
+    return { id: f.id[i], name: f.name[i], artist: f.artist[i], album: f.album[i],
+             duration: f.duration[i] || 0, bitRate: f.bitRate[i] || 0, plays: f.plays[i] || 0,
+             added: f.added[i], kind: f.kind[i], cloud: f.cloud[i], enabled: f.enabled[i] };
+  });
+}
+
+function kindsReport(cfg, out) {
+  var tracks = readTracks(Application('Music').libraryPlaylists.at(0));
+  var rows = kindsTable(tracks, cfg);
+  $(rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n') + '\n')
+    .writeToFileAtomicallyEncodingError(out, true, $.NSUTF8StringEncoding, null);
+  return unclassifiedMessage(tracks.length + ' tracks, ' + (rows.length - 1) + ' kind/cloud combinations', unclassifiedPairs(tracks, cfg));
+}
+
+function unclassifiedMessage(msg, pairs) {
+  if (!pairs.length) return msg;
+  var n = pairs.reduce(function (a, r) { return a + r[5]; }, 0);
+  return msg + '\n' + n + ' UNCLASSIFIED tracks (never touched; add a rule): ' +
+         pairs.map(function (r) { return JSON.stringify(r[3]) + ' / ' + JSON.stringify(r[4]) + ' x' + r[5]; }).join('; ');
 }
 
 function selftest(cfg) {
@@ -184,39 +257,39 @@ function selftest(cfg) {
     T(25, 'AAC audio file', 'matched', { name: 'Wait', ext: 'm4a' }),                // ... when a matched AAC exists
     T(26, 'Purchased AAC audio file', 'unknown', { name: 'Buy', ext: 'm4a' }),       // purchased: protected, never grouped
     T(27, 'AAC audio file', 'matched', { name: 'Buy', ext: 'm4a' }),
+    T(30, 'HLS media', 'matched', { name: 'Stream', local: false, ext: '' }),         // streamed package: protected, never grouped
+    T(31, 'MPEG audio file', 'uploaded', { name: 'Stream', bitRate: 320 }),
+    T(32, 'AIFF audio file', 'unknown', { name: 'Lossless', ext: 'aif', bitRate: 1411 }),   // lossless: protected
+    T(33, 'MPEG audio file', 'uploaded', { name: 'Lossless', bitRate: 320 }),
+    T(34, 'AAC audio file', 'matched', { name: 'Low', ext: 'm4a', bitRate: 128 }),     // 128 AAC = 183 as MP3: the 320 MP3 is better
+    T(35, 'MPEG audio file', 'uploaded', { name: 'Low', bitRate: 320 }),
+    T(36, 'AAC audio file', 'matched', { name: 'Mid', ext: 'm4a', bitRate: 192 }),     // 192 AAC = 274 as MP3: beats a 256 MP3
+    T(37, 'MPEG audio file', 'uploaded', { name: 'Mid', bitRate: 256 }),
+    T(38, 'Mystery audio', 'matched', { name: 'Mystery' }),                              // no rule: UNCLASSIFIED, never touched
     T(18, 'AAC audio file', 'matched', { name: 'Odd', ext: 'xyz' }),                   // extension not on the unlocked list
     T(19, 'MPEG audio file', 'uploaded', { name: 'Odd', bitRate: 320 }),
   ], cfg);
   var spot = spotCheck(r.groups, 5);
-  return JSON.stringify({ keep: r.rows.filter(function (x) { return x[0] === 'KEEP'; }).map(function (x) { return x[13]; }).sort(function (a, b) { return a - b; }),
+  return JSON.stringify({ unclassified: r.unclassified, keep: r.rows.filter(function (x) { return x[0] === 'KEEP'; }).map(function (x) { return x[13]; }).sort(function (a, b) { return a - b; }),
                           losers: r.losers.sort(function (a, b) { return a - b; }), groups: r.groups.length, spot: spot.length,
                           spotKeepsFirst: spot.every(function (g) { return g.indexOf('KEEP') === 0; }) });
 }
 
 function run(argv) {
   var mode = argv[0] || 'report';
-  if (mode !== 'report' && mode !== 'apply' && mode !== 'selftest') return 'mode must be report, apply or selftest';
+  if (['report', 'apply', 'kinds', 'selftest'].indexOf(mode) < 0) return 'mode must be report, apply, kinds or selftest';
   var cfg = loadConfig(argv[1]);
   if (mode === 'selftest') return selftest(cfg);
   var out = argv[2];
   if (!out) return 'report path required';
+  if (mode === 'kinds') return kindsReport(cfg, out);
   var limit = parseInt(argv[3] || '25', 10);
   var spot = parseInt(argv[4] || '5', 10);
   var onlyArtist = String(argv[5] || '').toLowerCase(), onlyAlbum = String(argv[6] || '').toLowerCase();
 
   var Music = Application('Music');
-  var lib = Music.libraryPlaylists[0];
-  var tr = lib.tracks;                     // includes cloud-only entries
-  var f = {
-    id: tr.id(), name: tr.name(), artist: tr.artist(), album: tr.album(),
-    duration: tr.duration(), bitRate: tr.bitRate(), plays: tr.playedCount(),
-    added: tr.dateAdded(), kind: tr.kind(), cloud: tr.cloudStatus(), enabled: tr.enabled()
-  };
-  var tracks = f.id.map(function (_, i) {
-    return { id: f.id[i], name: f.name[i], artist: f.artist[i], album: f.album[i],
-             duration: f.duration[i] || 0, bitRate: f.bitRate[i] || 0, plays: f.plays[i] || 0,
-             added: f.added[i], kind: f.kind[i], cloud: f.cloud[i], enabled: f.enabled[i] };
-  });
+  var lib = Music.libraryPlaylists.at(0);
+  var tracks = readTracks(lib);
 
   // Optional filter. A group is keyed by name, artist and album, so filtering here keeps groups whole.
   if (onlyArtist || onlyAlbum) {
@@ -241,6 +314,7 @@ function run(argv) {
 
   var msg = tracks.length + ' tracks scanned; ' + p.groups.length + ' duplicate groups; ' +
             p.losers.length + ' marked DELETE';
+  msg = unclassifiedMessage(msg, p.unclassified);
   if (spot > 0 && p.groups.length) {
     msg += '\nspot check, ' + Math.min(spot, p.groups.length) + ' random groups (verify these in Music):\n\n' +
            spotCheck(p.groups, spot).join('\n\n');
