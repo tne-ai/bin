@@ -4,6 +4,15 @@
 
 ### Added
 
+- `remove-music-duplicates.sh`: remove duplicate Apple Music tracks, keeping Matched
+  AAC over Uploaded MP3 over other MP3. The keep order is the table in
+  `remove-music-duplicates.yaml`, which also lists the unlocked file types. Dry run
+  by default; `-f` backs up the library and deletes at most `-l` tracks, checking the
+  keeper around each delete. `-a ARTIST`, `-b ALBUM`, `-s` spot check and `-o` CSV
+  report. Bats tests in `tests/remove-music-duplicates.bats`. A matched AAC always beats
+  an MP3 (Apple supplies it at 256 kbps); other AAC counts as an MP3 at bit rate / 0.7;
+  a purchased AAC with a local `.m4a` is treated like an MP3, a cloud-only or `.m4p` one is left alone; video, Apple-owned, HLS and blank-kind tracks are protected; owned lossless files rank first; a kind no rule
+  matches is UNMATCHED (skipped, you are asked what to do); `-k` lists kinds and cloud statuses. Planned (not built): unresolved entries with an identical normal track are deleted, the rest warned about; see `plans/2026-12-27-music-dedupe-unresolved-entries.md`. After `-f` the script rescans the library, confirms every keeper is present and no duplicates beyond the limit remain, and exits 1 if not (`-V` skips the check). ADRs in `plans/`.
 - `install.sh -T min|default|max` and the `INSTALL_TIER` variable choose the install
   size, using the shared helpers in `lib-install.sh`. The browser, messaging and
   pomodoro installs now need `default` or higher. Bats tests in

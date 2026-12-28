@@ -1,0 +1,81 @@
+# remove-music-duplicates.yaml -- which duplicate to keep (r-cto-dev123: policy is data, not code)
+#
+# Duplicates share name + artist + album and have durations within
+# duration_tolerance_s. Each track gets the FIRST rule whose patterns all match.
+# kind / cloud are case-insensitive regexes on Music's "kind" and "cloud status".
+#   rank: N     lower N is kept first; one track per duplicate group is kept
+#   protect: true   never grouped, never deleted
+# Evidence for AAC 256 kbps ~ MP3 320 kbps: https://hydrogenaudio.org/index.php/topic,121579.0.html
+#
+# Why 10 s: the group key is the exact name + artist + album, so the duration test is only a
+# safety net for one title twice on one album, and re-encodes of one song differ by seconds
+# (seen 1.2 s and 2.0 s). Full reasoning: plans/2026-12-27-music-dedupe-tolerance.md
+duration_tolerance_s: 10
+
+# Quality of one copy against another: AAC needs about 30% fewer bits than MP3 for the same
+# sound, so an AAC at b kbps counts as an MP3 at b / aac_efficiency. 256 kbps AAC (366 as MP3)
+# beats 320 kbps MP3; 192 kbps AAC (274) loses to 320 and beats 256. When a group holds both
+# codecs the better one is tried first as the keeper; rank only orders copies of the same codec.
+# Exception, matched_cloud: Apple delivers a matched song as 256 kbps iTunes Plus AAC from its own
+# master and never compares it with your file's bit rate, so a matched AAC beats any lossy MP3 (lossless still wins).
+# Sources and the decision: plans/2026-12-27-music-dedupe-quality-and-rules.md
+# Informal evidence, see remove-music-duplicates.sh header and the Hydrogenaudio link above.
+quality:
+  aac_kind: "AAC|MPEG-4 audio"
+  aac_efficiency: 0.7
+  matched_cloud: "^matched$"
+  matched_as_mp3_kbps: 1000          # a matched AAC counts as this: above any lossy MP3, below lossless
+
+# why: says what a protect rule protects. A track no rule matches is UNMATCHED: skipped (never
+# touched), and the script asks whether to protect it or give it a rank, then adds that rule here.
+# Run -k to list every kind and cloud status in the library with the rule each one reaches.
+rules:
+  - {name: video, kind: video, protect: true, why: "video is not deduplicated"}
+  # A purchase with a file on disk is an owned, unlocked file like any other AAC (a .m4a is unlocked,
+  # a .m4p is not, see keeper). A cloud-only or locked one cannot be the keeper and is left alone.
+  - {name: purchased-aac, kind: "^Purchased AAC", rank: 0}
+  - {name: apple-owned, cloud: "purchased|subscription|prerelease|no ?longer", protect: true, why: "Apple holds it"}
+  # Copy-protected or streamed kinds: Purchased/Protected (FairPlay), Apple Music downloads and
+  # HLS media (a streamed .movpkg package, FairPlay-encrypted, no standalone file).
+  - {name: apple-kind, kind: "apple music|protected|hls", protect: true, why: "copy protected or streamed"}
+  # a catalog entry whose file details Music has not loaded: no kind, no bit rate
+  # Protected for now. Planned: delete when an identical normal track exists, warn when none does
+  # (plans/2026-12-27-music-dedupe-unresolved-entries.md). 151 entries on 2026-12-27: 140 identical, 2 other album, 9 none.
+  - {name: unresolved, kind: "^$", protect: true, why: "Music has not loaded its file details"}
+  # A ghost is a dead entry: no file on disk and no copy in the cloud (cloud status per keeper.ghost_cloud).
+  # It can never be kept, and goes whenever its group has a keeper.
+  - {name: ghost, cloud: "^unknown$", local: false, rank: 4}
+  # Owned lossless files (AIFF, WAV, Apple Lossless) are unencrypted and rank first. Their bit rate
+  # (about 1,411 kbps) beats any lossy copy, so a lossy duplicate goes and a lossless file is never
+  # deleted for one.
+  - {name: lossless, kind: "AIFF|WAV|lossless|FLAC", rank: -1}
+  - {name: matched-aac, kind: "AAC|MPEG-4 audio", cloud: "^matched$", rank: 0}
+  - {name: uploaded-aac, kind: "AAC|MPEG-4 audio", cloud: "^uploaded$", rank: 0}
+  - {name: uploaded-mp3, kind: "MPEG audio|MP3", cloud: "^uploaded$", rank: 1}
+  - {name: other-mp3, kind: "MPEG audio|MP3", rank: 2}
+  # A local-only AAC (cloud status unknown: Apple has neither matched nor uploaded it) ranks below every copy kept
+  # above, so it goes when a usable keeper exists. Purchased and Apple Music AACs are protected earlier.
+  - {name: local-only-aac, kind: "AAC|MPEG-4 audio", cloud: "^unknown$", rank: 3}
+
+# The kept track must be safe to rely on. A copy that Apple holds in the cloud counts, so a
+# cloud-only Matched or Uploaded track may be kept and the local duplicate deleted. A
+# copy-protected file cannot be trusted to play after the subscription ends, so a file on disk
+# is kept only if its extension is on the unlocked list. Tracks that fail are left alone (LEAVE),
+# and a group with no safe keeper deletes nothing.
+keeper:
+  require_local_file: false          # true: only a file on disk can be kept
+  cloud_copy: "^(matched|uploaded)$" # cloud status that counts as a copy held in the cloud
+  unlocked_extensions: [m4a, mp3, aac, flac, wav, aif, aiff, alac]  # DRM-free; .m4p is not here
+  # A cloud copy can turn greyed out after the plan is made (62 of them did in the first full run),
+  # so the script re-reads the keeper right before each delete and stops if it fails these.
+  unavailable_cloud: "^(no longer available|removed|error|ineligible)$"
+  # Ghost entries have no file on disk and no copy in the cloud (sync leaves them behind, 789 on
+  # 2026-12-27). They can never be kept, but are deleted when their group has a usable keeper.
+  ghost_cloud: "^unknown$"
+  require_enabled: true              # an unchecked track is greyed out and never plays
+
+# Ties inside one rank, applied in order. order: desc = bigger first.
+tiebreak:
+  - {field: bitRate, order: desc}
+  - {field: plays, order: desc}
+  - {field: added, order: asc}

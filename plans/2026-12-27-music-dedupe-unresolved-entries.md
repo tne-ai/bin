@@ -1,0 +1,51 @@
+# ADR: Unresolved Music entries are deleted when a normal copy exists, and warned about when not
+
+Status: accepted, 2026-12-27. Not built yet: today the `unresolved` rule only protects them.
+
+## Context
+
+Music holds entries with no kind, no duration and no bit rate. The Time column shows
+"Continuous" for them, and most have no name, artist or album in the scripting data either.
+`remove-music-duplicates.yaml` protects them (rule `unresolved`, `kind: "^$"`) because the
+script cannot rank what it cannot read, so they stay in the library as duplicates.
+
+A read-only scan of the 35,253-track library on 2026-12-27 found 151 blank-kind entries
+(131 matched, 20 uploaded):
+
+- 140 have a normal track with the same name, artist and album: real duplicates.
+- 2 have a copy only on a different album ("good 4 u", "Lover"): possibly another release.
+- 9 have no name, artist or album and no copy anywhere: nothing to compare with.
+
+## Evidence
+
+No Apple documentation describes these entries. Apple Community threads describe the same
+symptoms: the Time column showing "Continuous" for Matched songs with no information, and
+deleted items returning as blank or "undefined" entries after a sync. One reply suggests
+leftover cached library data and an iCloud Music Library off and rebuild. These are forum
+reports, not Apple guidance, so the cause is likely but not proven. Searches cached
+2026-12-27 (query cache, `p-cko7-search`):
+
+- <https://origin-discussions2-us-dr-prz.apple.com/thread/254731663>
+- <https://discussions.apple.com/thread/255183402>
+- <https://discussions.apple.com/thread/256236956>
+- <https://discussions-cn-prz.apple.com/thread/256188958>
+
+## Decision
+
+1. An unresolved entry with an identical normal track (same normalised name, artist and
+   album) is a duplicate. It ranks last, can never be the keeper, and is deleted like a
+   ghost entry.
+2. An unresolved entry with no identical normal track is never deleted. The script prints a
+   warning that names it (id, cloud status, and name and album if known) and counts it in
+   the summary.
+3. A copy on a different album does not count as identical, so it gets the warning.
+4. The rule and its reason live in the YAML and the script header, not only here
+   (r-cto-dev123-config-over-code).
+
+## Consequences
+
+- The 140 same-album entries would be deleted. The 11 others stay and are reported each run.
+- Deleting an entry whose details Music has not loaded is the risk. The existing keeper
+  checks apply: the keeper must be in the library before and after each delete, and a
+  backup comes first.
+- Needs a test, a dry run, and a spot check of a few entries in Music before the first `-f`.
