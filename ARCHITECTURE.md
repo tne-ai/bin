@@ -47,11 +47,11 @@ Music.app --JXA--> tracks --> group (name+artist+album, length) --> rank by tabl
   counts as an MP3 at b / 0.7) and `matched_cloud` (a matched AAC always wins, because Apple
   supplies it at 256 kbps from its own master). See
   `plans/2026-12-27-music-dedupe-quality-and-rules.md`.
-- **No silent catch-all.** A track no rule matches is UNCLASSIFIED: never touched, listed in
-  the summary, exit 3. `-k` prints every kind and cloud status with its rule.
+- **No silent catch-all.** A track no rule matches is UNMATCHED: skipped, then the script asks
+  whether to protect it or give it a rank and writes the answer to the table. `-k` prints every kind and cloud status with its rule.
 - **The table decides the keeper.** The JS has no rule about AAC or MP3. A
   first-match rule list sets `rank` or `protect`; `tiebreak` orders ties.
-  Anything no rule matches is UNCLASSIFIED and never deleted, so a gap in the table
+  Anything no rule matches is UNMATCHED and never deleted, so a gap in the table
   never deletes.
   Actions in the CSV are KEEP, DELETE and LEAVE.
 - **YAML in, JSON to JXA.** JXA has no YAML parser, so the wrapper converts with

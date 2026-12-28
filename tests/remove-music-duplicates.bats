@@ -65,21 +65,21 @@ run_script() {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	run_script -f -o "$T/r.csv"
 	[ "$status" -eq 0 ]
-	grep -q " apply .* 25 5 *$" "$STUB_LOG"
+	grep -q " apply .* 25 5 .*remove-music-duplicates-unmatched[^ ]*$" "$STUB_LOG"
 }
 
 # bats test_tags=unit
 @test "remove-music-duplicates: -l sets the limit" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	run_script -f -l 7 -o "$T/r.csv"
-	grep -q " apply .* 7 5 *$" "$STUB_LOG"
+	grep -q " apply .* 7 5 .*remove-music-duplicates-unmatched[^ ]*$" "$STUB_LOG"
 }
 
 # bats test_tags=unit
 @test "remove-music-duplicates: -a and -b pass an artist and album filter to osascript" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	run_script -a "Pink Floyd" -b "Wall" -o "$T/r.csv"
-	grep -q " 25 5 Pink Floyd Wall$" "$STUB_LOG"
+	grep -q " 25 5 Pink Floyd Wall .*remove-music-duplicates-unmatched[^ ]*$" "$STUB_LOG"
 }
 
 # bats test_tags=unit
@@ -116,7 +116,7 @@ run_script() {
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
 	# ids: 3 matched AAC kept; 1 (waiting mp3), 2,7 (uploaded mp3) and 8 (uploaded AAC, same rank but later) deleted; 4 other length; 5 protected; 6 singleton
-	# 24 is a waiting AAC (cloud unknown) deleted for matched AAC 25; purchased AAC 26 (local .m4a) is an owned AAC that competes with matched 27 like any other
+	# 24 is a waiting AAC (cloud unknown) deleted for matched AAC 25; purchased AAC 26 (local .m4a) is an owned AAC that is deduplicated with matched 27 like any other
 	# 22 is a ghost (no file, no cloud copy) so it is deleted and the real MP3 23 is kept
 	# 20 is an unchecked (greyed-out) AAC so it is never the keeper and MP3 21 is kept
 	# 10 cloud-only matched AAC is kept and its local MP3 11 deleted; 12 is .m4p so MP3 13 is kept; 16 is local .m4a (unlocked) so it is kept over MP3 17; 18 is .xyz so MP3 19 is kept
@@ -129,13 +129,13 @@ run_script() {
 }
 
 # bats test_tags=unit
-@test "remove-music-duplicates.js: a track no rule matches is UNCLASSIFIED and never grouped" {
+@test "remove-music-duplicates.js: a track no rule matches is UNMATCHED and never grouped" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only (osascript)"
 	command -v yq >/dev/null || skip "yq needed"
 	yq -o=json "$SRC_DIR/remove-music-duplicates.yaml" >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"unclassified":[["UNCLASSIFIED","UNCLASSIFIED","no rule matches this kind and cloud status","Mystery audio","matched",1]]'* ]]
+	[[ "$output" == *'"unmatched":[["UNMATCHED","UNMATCHED","no rule matches this kind and cloud status","Mystery audio","matched",1]]'* ]]
 }
 
 # bats test_tags=unit
@@ -200,7 +200,7 @@ run_script() {
 @test "remove-music-duplicates: -s sets the spot check size" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	run_script -s 3
-	grep -q " report .* 25 3 *$" "$STUB_LOG"
+	grep -q " report .* 25 3 .*remove-music-duplicates-unmatched[^ ]*$" "$STUB_LOG"
 }
 
 # bats test_tags=unit
@@ -224,14 +224,25 @@ run_script() {
 }
 
 # bats test_tags=unit
-@test "remove-music-duplicates: an UNCLASSIFIED summary makes the script exit 3" {
+@test "remove-music-duplicates: an UNMATCHED kind is skipped, asked about, and does not exit" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	cat >"$T/bin/osascript" <<'STUB'
 #!/usr/bin/env bash
 printf 'action,id\n' >"$6"
-echo "1 UNCLASSIFIED tracks (never touched; add a rule)"
+printf 'Odd audio (x)\tmatched\t3\n' >"${11}"
+echo "3 UNMATCHED tracks (skipped)"
 STUB
-	run_script -o "$T/r.csv"
-	[ "$status" -eq 3 ]
-	[[ "$output" == *"UNCLASSIFIED"* ]]
+	cp "$SRC_DIR/remove-music-duplicates.yaml" "$T/rules.yaml"
+	run bash -c 'printf "s\n" | env PATH="$1/bin:$PATH" WS_DIR="$1/ws" HOME="$1/home" bash "$2/remove-music-duplicates.sh" -r "$1/rules.yaml" -o "$1/r.csv"' _ "$T" "$SRC_DIR"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *'No rule matches kind "Odd audio (x)"'* ]]
+	run diff "$T/rules.yaml" "$SRC_DIR/remove-music-duplicates.yaml"
+	[ "$status" -eq 0 ]
+	run bash -c 'printf "p\n" | env PATH="$1/bin:$PATH" WS_DIR="$1/ws" HOME="$1/home" bash "$2/remove-music-duplicates.sh" -r "$1/rules.yaml" -o "$1/r.csv"' _ "$T" "$SRC_DIR"
+	[ "$status" -eq 0 ]
+	run yq '.rules[-1] | .kind + " " + .cloud + " " + (.protect | tostring)' "$T/rules.yaml"
+	[ "$output" = '^Odd audio \(x\)$ ^matched$ true' ]
+	run bash -c 'printf "4\n" | env PATH="$1/bin:$PATH" WS_DIR="$1/ws" HOME="$1/home" bash "$2/remove-music-duplicates.sh" -r "$1/rules.yaml" -o "$1/r.csv"' _ "$T" "$SRC_DIR"
+	run yq '.rules[-1] | .rank' "$T/rules.yaml"
+	[ "$output" = "4" ]
 }

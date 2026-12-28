@@ -26,9 +26,9 @@ quality:
   matched_cloud: "^matched$"
   matched_as_mp3_kbps: 1000          # a matched AAC counts as this: above any lossy MP3, below lossless
 
-# why: says what a protect rule protects. A track no rule matches is UNCLASSIFIED: never touched,
-# counted in the summary, and the script exits 3. Run -k to list every kind and cloud status
-# in the library with the rule each one reaches, then add a rule for the new ones.
+# why: says what a protect rule protects. A track no rule matches is UNMATCHED: skipped (never
+# touched), and the script asks whether to protect it or give it a rank, then adds that rule here.
+# Run -k to list every kind and cloud status in the library with the rule each one reaches.
 rules:
   - {name: video, kind: video, protect: true, why: "video is not deduplicated"}
   # A purchase with a file on disk is an owned, unlocked file like any other AAC (a .m4a is unlocked,

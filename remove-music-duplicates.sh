@@ -10,7 +10,7 @@
 ## Which copy to keep is a table, remove-music-duplicates.yaml (r-cto-dev123), default order:
 ##   Matched AAC > Uploaded MP3 > other MP3 (waiting etc.), unless the MP3 is the better sound:
 ##   AAC counts as bit rate / 0.7. Purchased, Apple Music, HLS streams, lossless and video are
-##   never touched; a kind no rule matches is UNCLASSIFIED (listed, exit 3, -k shows them all).
+##   never touched; a kind no rule matches is UNMATCHED (skipped, you are asked what to do, -k shows them all).
 ## Dry run by default: the CSV goes to stdout (or -o file), the summary and a random
 ## spot check of -s groups go to stderr. -f backs up the library, then deletes at most -l.
 ##
@@ -66,7 +66,7 @@ while getopts "hdvnfka:b:l:o:r:s:" opt; do
 			        -n dry run: write the CSV report only (default)
 			        -f force: back up the library, then delete the DELETE rows
 			        -k kinds: list every kind and cloud status in the library, the rule each reaches
-			           and whether it is protect, compete or UNCLASSIFIED (no rule); changes nothing
+			           and whether it is protect, dedupe or UNMATCHED (no rule); changes nothing
 			        -a only artists containing this text, case-insensitive (default: all)
 			        -b only albums containing this text, case-insensitive (default: all)
 			        -l max tracks to delete per run (default: $LIMIT)
@@ -76,7 +76,7 @@ while getopts "hdvnfka:b:l:o:r:s:" opt; do
 
 			The keep order is the table in remove-music-duplicates.yaml (edit it, not the code).
 			Default: Matched AAC > Uploaded MP3 > other MP3; all else is never touched.
-			Tracks no rule matches are UNCLASSIFIED: never touched, listed in the summary, exit 3.
+			Tracks no rule matches are UNMATCHED: skipped, then you are asked to protect them or give a rank; the answer is added to the table.
 
 			256 kbps AAC vs 320 kbps MP3 (informal evidence only):
 			    https://hydrogenaudio.org/index.php/topic,121579.0.html
@@ -150,7 +150,8 @@ if [[ ! -r $RULES ]]; then
 fi
 RULES_JSON="$(mktemp "${TMPDIR:-/tmp}/remove-music-duplicates-rules.XXXXXX")"
 CSV="${REPORT:-$(mktemp "${TMPDIR:-/tmp}/remove-music-duplicates-csv.XXXXXX")}"
-trap 'rm -f "$RULES_JSON"; [[ -n $REPORT ]] || rm -f "$CSV"' EXIT
+UNMATCHED="$(mktemp "${TMPDIR:-/tmp}/remove-music-duplicates-unmatched.XXXXXX")"
+trap 'rm -f "$RULES_JSON" "$UNMATCHED"; [[ -n $REPORT ]] || rm -f "$CSV"' EXIT
 yq -o=json "$RULES" >"$RULES_JSON" || log_error 1 "bad rules table $RULES"
 
 MODE=report
@@ -163,8 +164,36 @@ fi
 log_verbose "mode=$MODE limit=$LIMIT spot=$SPOT artist=${ARTIST:-*} album=${ALBUM:-*} report=${REPORT:-stdout}"
 
 # the summary and spot check go to stderr so stdout is only the CSV
-SUMMARY="$(mac_jxa "$SCRIPT_DIR/remove-music-duplicates.js" "$MODE" "$RULES_JSON" "$CSV" "$LIMIT" "$SPOT" "$ARTIST" "$ALBUM")"
+SUMMARY="$(mac_jxa "$SCRIPT_DIR/remove-music-duplicates.js" "$MODE" "$RULES_JSON" "$CSV" "$LIMIT" "$SPOT" "$ARTIST" "$ALBUM" "$UNMATCHED")"
 echo "$SUMMARY" >&2
 if [[ -z $REPORT ]]; then cat "$CSV"; fi
-# a kind no rule covers is an error to fix in the table, not something to ignore
-if [[ $SUMMARY == *UNCLASSIFIED* ]]; then exit 3; fi
+# Tracks no rule matches were skipped (never touched). Ask what to do with each kind and write
+# the answer to the rules table, so the next run handles it.
+
+# print $1 as a regex that matches only that text
+regex_escape() { printf '%s' "$1" | sed 's/[][\\.*+?(){}|^$]/\\&/g'; }
+
+# append a rule for kind $1 and cloud status $2 to the rules table; $3 is protect or a rank
+add_rule() {
+	local kind="$1" cloud="$2" how="$3" name
+	name="added-$(printf '%s-%s' "$kind" "$cloud" | tr -c 'A-Za-z0-9\n' '-' | tr '[:upper:]' '[:lower:]')"
+	K="^$(regex_escape "$kind")\$" C="^$(regex_escape "$cloud")\$" N="$name" W="$how" yq -i '
+		.rules += [{"name": strenv(N), "kind": strenv(K), "cloud": strenv(C), "why": "added when asked"}] |
+		(.rules[-1] | select(strenv(W) == "protect")).protect = true |
+		(.rules[-1] | select(strenv(W) != "protect")).rank = (strenv(W) | tonumber) |
+		.rules[-1] style="flow"' "$RULES"
+}
+
+if [[ -s $UNMATCHED ]]; then
+	while IFS=$'\t' read -r kind cloud count <&3; do
+		echo "No rule matches kind \"$kind\" with cloud status \"$cloud\" ($count tracks); they were skipped." >&2
+		printf '  [p]rotect (never touch), a rank number to deduplicate at (0 is kept first), or [s]kip for now: ' >&2
+		answer=""
+		read -r answer || answer=s
+		case "$answer" in
+		p | P) add_rule "$kind" "$cloud" protect && echo "  added a protect rule to $RULES" >&2 ;;
+		[0-9]*) add_rule "$kind" "$cloud" "$answer" && echo "  added a rank $answer rule to $RULES" >&2 ;;
+		*) echo "  skipped, you will be asked again next run" >&2 ;;
+		esac
+	done 3<"$UNMATCHED"
+fi

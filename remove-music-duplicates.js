@@ -38,10 +38,10 @@ function classify(t, cfg) {
     return { protect: !!r.protect, rank: r.rank === undefined ? 9 : r.rank, cls: r.name, why: r.why || '' };
   }
   // no rule matched: never touched, but reported so the table can be extended
-  return { protect: true, rank: 9, cls: UNCLASSIFIED, why: 'no rule matches this kind and cloud status' };
+  return { protect: true, rank: 9, cls: UNMATCHED, why: 'no rule matches this kind and cloud status' };
 }
 
-var UNCLASSIFIED = 'UNCLASSIFIED';
+var UNMATCHED = 'UNMATCHED';
 
 // AAC needs fewer bits than MP3 for the same sound: an AAC at b kbps counts as an MP3 at b / aac_efficiency
 function isAac(t, cfg) { return new RegExp((cfg.quality || {}).aac_kind || 'AAC', 'i').test(String(t.kind || '')); }
@@ -166,7 +166,7 @@ function plan(tracks, cfg) {
       });
     });
   });
-  return { rows: rows, losers: losers, keeperOf: keeperOf, groups: found, unclassified: unclassifiedPairs(tracks, cfg) };
+  return { rows: rows, losers: losers, keeperOf: keeperOf, groups: found, unmatched: unmatchedPairs(tracks, cfg) };
 }
 
 // n random duplicate groups, KEEP first, so a human can check them in Music.app
@@ -190,16 +190,16 @@ function kindsTable(tracks, cfg) {
     seen[key].n++;
   });
   var rows = order.map(function (k) { return seen[k]; }).sort(function (a, b) {
-    return (a.c.cls === UNCLASSIFIED ? 0 : 1) - (b.c.cls === UNCLASSIFIED ? 0 : 1) || b.n - a.n;
+    return (a.c.cls === UNMATCHED ? 0 : 1) - (b.c.cls === UNMATCHED ? 0 : 1) || b.n - a.n;
   });
   return [['rule', 'state', 'why', 'kind', 'cloud', 'tracks']].concat(rows.map(function (r) {
-    return [r.c.cls, r.c.cls === UNCLASSIFIED ? 'UNCLASSIFIED' : (r.c.protect ? 'protect' : 'compete'), r.c.why, r.kind, r.cloud, r.n];
+    return [r.c.cls, r.c.cls === UNMATCHED ? 'UNMATCHED' : (r.c.protect ? 'protect' : 'dedupe'), r.c.why, r.kind, r.cloud, r.n];
   }));
 }
 
 // kind + cloud pairs no rule matches, with track counts
-function unclassifiedPairs(tracks, cfg) {
-  return kindsTable(tracks, cfg).slice(1).filter(function (r) { return r[1] === 'UNCLASSIFIED'; });
+function unmatchedPairs(tracks, cfg) {
+  return kindsTable(tracks, cfg).slice(1).filter(function (r) { return r[1] === 'UNMATCHED'; });
 }
 
 function readTracks(lib) {
@@ -221,13 +221,13 @@ function kindsReport(cfg, out) {
   var rows = kindsTable(tracks, cfg);
   $(rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n') + '\n')
     .writeToFileAtomicallyEncodingError(out, true, $.NSUTF8StringEncoding, null);
-  return unclassifiedMessage(tracks.length + ' tracks, ' + (rows.length - 1) + ' kind/cloud combinations', unclassifiedPairs(tracks, cfg));
+  return unmatchedMessage(tracks.length + ' tracks, ' + (rows.length - 1) + ' kind/cloud combinations', unmatchedPairs(tracks, cfg));
 }
 
-function unclassifiedMessage(msg, pairs) {
+function unmatchedMessage(msg, pairs) {
   if (!pairs.length) return msg;
   var n = pairs.reduce(function (a, r) { return a + r[5]; }, 0);
-  return msg + '\n' + n + ' UNCLASSIFIED tracks (never touched; add a rule): ' +
+  return msg + '\n' + n + ' UNMATCHED tracks (skipped, never touched; add a rule to the table): ' +
          pairs.map(function (r) { return JSON.stringify(r[3]) + ' / ' + JSON.stringify(r[4]) + ' x' + r[5]; }).join('; ');
 }
 
@@ -263,7 +263,7 @@ function selftest(cfg) {
     T(27, 'AAC audio file', 'matched', { name: 'Buy', ext: 'm4a' }),
     T(30, 'HLS media', 'matched', { name: 'Stream', local: false, ext: '' }),         // streamed package: protected, never grouped
     T(31, 'MPEG audio file', 'uploaded', { name: 'Stream', bitRate: 320 }),
-    T(32, 'AIFF audio file', 'unknown', { name: 'Lossless', ext: 'aif', bitRate: 1411 }),   // owned lossless: competes and wins over MP3 33
+    T(32, 'AIFF audio file', 'unknown', { name: 'Lossless', ext: 'aif', bitRate: 1411 }),   // owned lossless: wins over MP3 33
     T(33, 'MPEG audio file', 'uploaded', { name: 'Lossless', bitRate: 320 }),
     T(34, 'AAC audio file', 'uploaded', { name: 'Low', ext: 'm4a', bitRate: 128 }),     // 128 AAC = 183 as MP3: the 320 MP3 is better
     T(35, 'MPEG audio file', 'uploaded', { name: 'Low', bitRate: 320 }),
@@ -273,20 +273,20 @@ function selftest(cfg) {
     T(40, 'MPEG audio file', 'uploaded', { name: 'Apple', bitRate: 384 }),
     T(41, 'AAC audio file', 'uploaded', { name: 'Own', ext: 'm4a', bitRate: 256 }),    // uploaded AAC keeps its own bit rate: 366 loses to 384
     T(42, 'MPEG audio file', 'uploaded', { name: 'Own', bitRate: 384 }),
-    T(43, 'Purchased AAC audio file', 'unknown', { name: 'Bought', ext: 'm4a', bitRate: 256 }),  // purchased local .m4a: owned and unlocked, competes like any AAC
+    T(43, 'Purchased AAC audio file', 'unknown', { name: 'Bought', ext: 'm4a', bitRate: 256 }),  // purchased local .m4a: owned and unlocked, is deduplicated like any AAC
     T(44, 'MPEG audio file', 'uploaded', { name: 'Bought', bitRate: 256 }),           // 256 AAC (366) beats 256 MP3
     T(45, 'Purchased AAC audio file', 'purchased', { name: 'Bought2', local: false, ext: '' }), // cloud-only purchase: cannot be kept, never deleted
     T(46, 'MPEG audio file', 'uploaded', { name: 'Bought2', bitRate: 320 }),          // the MP3 is kept, 45 is left alone
     T(47, 'Purchased AAC audio file', 'unknown', { name: 'Bought3', ext: 'm4p' }),     // locked .m4p: never the keeper, never deleted
     T(48, 'MPEG audio file', 'uploaded', { name: 'Bought3', bitRate: 320 }),
-    T(49, 'AIFF audio file', 'unknown', { name: 'Lossless2', ext: 'aiff', bitRate: 1411 }), // owned lossless: competes, goes first
+    T(49, 'AIFF audio file', 'unknown', { name: 'Lossless2', ext: 'aiff', bitRate: 1411 }), // owned lossless: goes first
     T(50, 'AAC audio file', 'matched', { name: 'Lossless2', local: false, ext: '' }),       // so the lossy copy goes
-    T(38, 'Mystery audio', 'matched', { name: 'Mystery' }),                              // no rule: UNCLASSIFIED, never touched
+    T(38, 'Mystery audio', 'matched', { name: 'Mystery' }),                              // no rule: UNMATCHED, never touched
     T(18, 'AAC audio file', 'matched', { name: 'Odd', ext: 'xyz' }),                   // extension not on the unlocked list
     T(19, 'MPEG audio file', 'uploaded', { name: 'Odd', bitRate: 320 }),
   ], cfg);
   var spot = spotCheck(r.groups, 5);
-  return JSON.stringify({ unclassified: r.unclassified, keep: r.rows.filter(function (x) { return x[0] === 'KEEP'; }).map(function (x) { return x[13]; }).sort(function (a, b) { return a - b; }),
+  return JSON.stringify({ unmatched: r.unmatched, keep: r.rows.filter(function (x) { return x[0] === 'KEEP'; }).map(function (x) { return x[13]; }).sort(function (a, b) { return a - b; }),
                           losers: r.losers.sort(function (a, b) { return a - b; }), groups: r.groups.length, spot: spot.length,
                           spotKeepsFirst: spot.every(function (g) { return g.indexOf('KEEP') === 0; }) });
 }
@@ -325,12 +325,16 @@ function run(argv) {
     });
   }
   var p = plan(tracks, cfg);
+  if (argv[7]) {   // kind, cloud status and count of every unmatched pair, for the wrapper to ask about
+    $(p.unmatched.map(function (r) { return [r[3], r[4], r[5]].join('\t'); }).join('\n') + '\n')
+      .writeToFileAtomicallyEncodingError(argv[7], true, $.NSUTF8StringEncoding, null);
+  }
   var text = p.rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n') + '\n';
   $(text).writeToFileAtomicallyEncodingError(out, true, $.NSUTF8StringEncoding, null);
 
   var msg = tracks.length + ' tracks scanned; ' + p.groups.length + ' duplicate groups; ' +
             p.losers.length + ' marked DELETE';
-  msg = unclassifiedMessage(msg, p.unclassified);
+  msg = unmatchedMessage(msg, p.unmatched);
   if (spot > 0 && p.groups.length) {
     msg += '\nspot check, ' + Math.min(spot, p.groups.length) + ' random groups (verify these in Music):\n\n' +
            spotCheck(p.groups, spot).join('\n\n');

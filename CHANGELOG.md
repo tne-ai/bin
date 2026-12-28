@@ -12,7 +12,7 @@
   report. Bats tests in `tests/remove-music-duplicates.bats`. A matched AAC always beats
   an MP3 (Apple supplies it at 256 kbps); other AAC counts as an MP3 at bit rate / 0.7;
   a purchased AAC with a local `.m4a` is treated like an MP3, a cloud-only or `.m4p` one is left alone; video, Apple-owned, HLS and blank-kind tracks are protected; owned lossless files rank first; a kind no rule
-  matches is UNCLASSIFIED (exit 3); `-k` lists kinds and cloud statuses. ADRs in `plans/`.
+  matches is UNMATCHED (skipped, you are asked what to do); `-k` lists kinds and cloud statuses. ADRs in `plans/`.
 - `bump-submodule-pointers.sh`: find submodules whose `origin/main` is ahead of the
   pointer an umbrella repo records, walk the chain depth first, and open one PR
   that bumps them. Dry run by default; `-y` applies; never merges. Bats tests in
