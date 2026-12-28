@@ -48,9 +48,9 @@ rules:
   - {name: uploaded-aac, kind: "AAC|MPEG-4 audio", cloud: "^uploaded$", rank: 0}
   - {name: uploaded-mp3, kind: "MPEG audio|MP3", cloud: "^uploaded$", rank: 1}
   - {name: other-mp3, kind: "MPEG audio|MP3", rank: 2}
-  # A waiting AAC (cloud status unknown: neither matched nor uploaded) ranks below every copy kept
+  # An unsynced AAC (cloud status unknown: Apple has neither matched nor uploaded it) ranks below every copy kept
   # above, so it goes when a usable keeper exists. Purchased and Apple Music AACs are protected earlier.
-  - {name: unknown-aac, kind: "AAC|MPEG-4 audio", cloud: "^unknown$", rank: 3}
+  - {name: unsynced-aac, kind: "AAC|MPEG-4 audio", cloud: "^unknown$", rank: 3}
 
 # The kept track must be safe to rely on. A copy that Apple holds in the cloud counts, so a
 # cloud-only Matched or Uploaded track may be kept and the local duplicate deleted. A

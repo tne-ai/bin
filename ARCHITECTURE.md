@@ -38,6 +38,7 @@ Music.app --JXA--> tracks --> group (name+artist+album, length) --> rank by tabl
   nothing. A cloud-only keeper cannot be inspected for protection, so only its
   kind and cloud status are checked.
 - **Goal.** mirror Apple's own match rules and leave no duplicates. Apple matches a song by audio fingerprint and serves its own 256 kbps AAC, but it never deletes or replaces your local file (Apple Music User Guide, cached 2026-12-27), so a matched song stays in the library twice until something removes the extra. This script removes it, keeping the copy Apple would deliver.
+- **Unsynced AAC.** An unsynced AAC is an AAC whose cloud status is `unknown`: Apple has neither matched nor uploaded it (Music may show "Waiting"). It ranks last, so it is deleted whenever a matched, uploaded or owned copy exists, and left alone when it is the only copy.
 - **Deletes are recoverable.** Apply mode moves each file to the Trash itself, then
   removes the library entry, so Music shows no prompt. It writes a
   `-deleted.csv` log of id, path and title beside the report.
