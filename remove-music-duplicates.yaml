@@ -40,6 +40,9 @@ rules:
   - {name: apple-kind, kind: "apple music|protected|hls", protect: true, why: "copy protected or streamed"}
   # a catalog entry whose file details Music has not loaded: no kind, no bit rate
   - {name: unresolved, kind: "^$", protect: true, why: "Music has not loaded its file details"}
+  # A ghost is a dead entry: no file on disk and no copy in the cloud (cloud status per keeper.ghost_cloud).
+  # It can never be kept, and goes whenever its group has a keeper.
+  - {name: ghost, cloud: "^unknown$", local: false, rank: 4}
   # Owned lossless files (AIFF, WAV, Apple Lossless) are unencrypted and rank first. Their bit rate
   # (about 1,411 kbps) beats any lossy copy, so a lossy duplicate goes and a lossless file is never
   # deleted for one.
@@ -48,9 +51,9 @@ rules:
   - {name: uploaded-aac, kind: "AAC|MPEG-4 audio", cloud: "^uploaded$", rank: 0}
   - {name: uploaded-mp3, kind: "MPEG audio|MP3", cloud: "^uploaded$", rank: 1}
   - {name: other-mp3, kind: "MPEG audio|MP3", rank: 2}
-  # An unsynced AAC (cloud status unknown: Apple has neither matched nor uploaded it) ranks below every copy kept
+  # A local-only AAC (cloud status unknown: Apple has neither matched nor uploaded it) ranks below every copy kept
   # above, so it goes when a usable keeper exists. Purchased and Apple Music AACs are protected earlier.
-  - {name: unsynced-aac, kind: "AAC|MPEG-4 audio", cloud: "^unknown$", rank: 3}
+  - {name: local-only-aac, kind: "AAC|MPEG-4 audio", cloud: "^unknown$", rank: 3}
 
 # The kept track must be safe to rely on. A copy that Apple holds in the cloud counts, so a
 # cloud-only Matched or Uploaded track may be kept and the local duplicate deleted. A

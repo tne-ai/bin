@@ -115,8 +115,8 @@ run_script() {
 	yq -o=json "$SRC_DIR/remove-music-duplicates.yaml" >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	# ids: 3 matched AAC kept; 1 (unsynced mp3), 2,7 (uploaded mp3) and 8 (uploaded AAC, same rank but later) deleted; 4 other length; 5 protected; 6 singleton
-	# 24 is an unsynced AAC (cloud unknown) deleted for matched AAC 25; purchased AAC 26 (local .m4a) is an owned AAC that is deduplicated with matched 27 like any other
+	# ids: 3 matched AAC kept; 1 (local-only mp3), 2,7 (uploaded mp3) and 8 (uploaded AAC, same rank but later) deleted; 4 other length; 5 protected; 6 singleton
+	# 24 is a local-only AAC (cloud unknown) deleted for matched AAC 25; purchased AAC 26 (local .m4a) is an owned AAC that is deduplicated with matched 27 like any other
 	# 22 is a ghost (no file, no cloud copy) so it is deleted and the real MP3 23 is kept
 	# 20 is an unchecked (greyed-out) AAC so it is never the keeper and MP3 21 is kept
 	# 10 cloud-only matched AAC is kept and its local MP3 11 deleted; 12 is .m4p so MP3 13 is kept; 16 is local .m4a (unlocked) so it is kept over MP3 17; 18 is .xyz so MP3 19 is kept
@@ -153,7 +153,7 @@ run_script() {
 @test "remove-music-duplicates.js: the rules table, not code, decides the keeper" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only (osascript)"
 	command -v yq >/dev/null || skip "yq needed"
-	# demote matched AAC below uploaded AAC and unsynced AAC: 8 (uploaded AAC) beats 3, and 24 (unsynced AAC) beats 25
+	# demote matched AAC below uploaded AAC and local-only AAC: 8 (uploaded AAC) beats 3, and 24 (local-only AAC) beats 25
 	sed 's/\(name: matched-aac.*\)rank: 0}/\1rank: 5}/' "$SRC_DIR/remove-music-duplicates.yaml" | yq -o=json >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
@@ -211,6 +211,7 @@ run_script() {
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *'"groups":14'* ]]
+	[[ "$output" == *'"ghosts":[22]'* ]]
 	[[ "$output" == *'"spot":5'* ]]
 	[[ "$output" == *'"spotKeepsFirst":true'* ]]
 }

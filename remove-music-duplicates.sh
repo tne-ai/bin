@@ -11,7 +11,7 @@
 ## duration test only guards one title twice on one album ("Intro"), and re-encodes of one
 ## song differ by seconds (seen 1.2 s and 2.0 s). See plans/2026-12-27-music-dedupe-tolerance.md.
 ## Which copy to keep is a table, remove-music-duplicates.yaml (r-cto-dev123), default order:
-##   Matched AAC > Uploaded MP3 > other MP3 (unsynced etc.), unless the MP3 is the better sound:
+##   Matched AAC > Uploaded MP3 > other MP3 (local-only etc.), unless the MP3 is the better sound:
 ##   AAC counts as bit rate / 0.7. Purchased, Apple Music, HLS streams, lossless and video are
 ##   never touched; a kind no rule matches is UNMATCHED (skipped, you are asked what to do, -k shows them all).
 ## Dry run by default: the CSV goes to stdout (or -o file), the summary and a random
