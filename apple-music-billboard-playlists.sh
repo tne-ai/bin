@@ -3,15 +3,21 @@
 ##
 ## Turn Billboard chart-snapshot albums in Apple Music into playlists (macOS only)
 ##
+## Goal: one atomic track per song, so a chart snapshot is a playlist and not a copy of the music.
 ## Each snapshot album ("Billboard 100 2012-01-28") is one week of a chart, so the same song is in
 ## the library once per week. This makes one playlist per snapshot. Every entry points at ONE
 ## atomic track per song: the original (same name and artist on a non-snapshot album, not protected,
 ## playable, chosen with the rules in remove-music-duplicates.yaml), otherwise the best snapshot copy,
-## which then stays as that song's atomic track. Dry run by default: the CSV (stdout or -o) lists
-## every entry as ORIGINAL, ATOMIC or SHARED (a copy in another snapshot is the atomic one, so this
-## row is redundant once the playlists exist). -f backs up the library, then makes at most -l new
-## playlists and checks each holds every entry. It never deletes a track, and never touches a
-## playlist that already exists, so a rerun continues where the last stopped.
+## which then stays as that song's atomic track.
+##
+## Safety: dry run by default. -f backs up the library first. It never deletes a track and never
+## touches a playlist that already exists, so a rerun continues where the last stopped.
+##
+## Output: the CSV (stdout or -o) lists every entry as ORIGINAL, ATOMIC or SHARED (a copy in another
+## snapshot is the atomic one, so this row is redundant once the playlists exist). -f makes at most
+## -l new playlists and checks each holds every entry.
+##
+## Usage: see -h. Config: the rules table (-r). Exit: 0 ok, 1 a playlist check failed.
 ##
 ##@author Rich Tong
 ##@returns 0 on success
@@ -97,8 +103,8 @@ fi
 if [[ ! -r $RULES ]]; then
 	log_error 1 "cannot read rules table $RULES"
 fi
-RULES_JSON="$(mktemp "${TMPDIR:-/tmp}/billboard-to-playlists-rules.XXXXXX")"
-CSV="${REPORT:-$(mktemp "${TMPDIR:-/tmp}/billboard-to-playlists-csv.XXXXXX")}"
+RULES_JSON="$(mktemp "${TMPDIR:-/tmp}/apple-music-billboard-playlists-rules.XXXXXX")"
+CSV="${REPORT:-$(mktemp "${TMPDIR:-/tmp}/apple-music-billboard-playlists-csv.XXXXXX")}"
 trap 'rm -f "$RULES_JSON"; [[ -n $REPORT ]] || rm -f "$CSV"' EXIT
 yq -o=json "$RULES" >"$RULES_JSON" || log_error 1 "bad rules table $RULES"
 
@@ -110,7 +116,7 @@ fi
 log_verbose "mode=$MODE limit=$LIMIT pattern=$PATTERN report=${REPORT:-stdout}"
 
 # the summary goes to stderr so stdout is only the CSV
-SUMMARY="$(mac_jxa "$SCRIPT_DIR/billboard-to-playlists.js" "$MODE" "$RULES_JSON" "$CSV" "$LIMIT" "$PATTERN" "$SCRIPT_DIR")"
+SUMMARY="$(mac_jxa "$SCRIPT_DIR/apple-music-billboard-playlists.js" "$MODE" "$RULES_JSON" "$CSV" "$LIMIT" "$PATTERN" "$SCRIPT_DIR")"
 echo "$SUMMARY" >&2
 if [[ -z $REPORT ]]; then cat "$CSV"; fi
 if [[ $SUMMARY == *"VERIFY FAILED"* ]]; then log_error 1 "a playlist is missing entries, see the summary above"; fi

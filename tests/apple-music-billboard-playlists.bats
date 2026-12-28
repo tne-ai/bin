@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# billboard-to-playlists.bats — flag handling for billboard-to-playlists.sh and the JS selftest.
+# apple-music-billboard-playlists.bats — flag handling for apple-music-billboard-playlists.sh and the JS selftest.
 # Making playlists needs a live Music.app and is not covered here; the wrapper runs with a stub osascript.
 
 bats_require_minimum_version 1.5.0
@@ -27,19 +27,19 @@ STUB
 teardown() { rm -rf "$T"; }
 
 run_script() {
-	run env PATH="$T/bin:$PATH" STUB_LOG="$STUB_LOG" STUB_SUMMARY="${STUB_SUMMARY:-summary line}" WS_DIR="$T/ws" HOME="$T/home" MUSIC_LIBRARY="$T/Lib.musiclibrary" bash "$SRC_DIR/billboard-to-playlists.sh" "$@"
+	run env PATH="$T/bin:$PATH" STUB_LOG="$STUB_LOG" STUB_SUMMARY="${STUB_SUMMARY:-summary line}" WS_DIR="$T/ws" HOME="$T/home" MUSIC_LIBRARY="$T/Lib.musiclibrary" bash "$SRC_DIR/apple-music-billboard-playlists.sh" "$@"
 }
 
 # bats test_tags=unit
-@test "billboard-to-playlists: -h prints usage and says it never deletes" {
-	run bash "$SRC_DIR/billboard-to-playlists.sh" -h
+@test "apple-music-billboard-playlists: -h prints usage and says it never deletes" {
+	run bash "$SRC_DIR/apple-music-billboard-playlists.sh" -h
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"usage:"* ]]
 	[[ "$output" == *"Never deletes a track"* ]]
 }
 
 # bats test_tags=unit
-@test "billboard-to-playlists: default is a report, never apply" {
+@test "apple-music-billboard-playlists: default is a report, never apply" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	run_script -o "$T/r.csv"
 	[ "$status" -eq 0 ]
@@ -48,7 +48,7 @@ run_script() {
 }
 
 # bats test_tags=unit
-@test "billboard-to-playlists: -f applies, and -l and -a reach the script" {
+@test "apple-music-billboard-playlists: -f applies, and -l and -a reach the script" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	run_script -f -l 3 -a '^chart' -o "$T/r.csv"
 	grep -q " apply " "$STUB_LOG"
@@ -56,25 +56,25 @@ run_script() {
 }
 
 # bats test_tags=unit
-@test "billboard-to-playlists: a non-numeric limit is refused" {
+@test "apple-music-billboard-playlists: a non-numeric limit is refused" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	run_script -l many
 	[ "$status" -ne 0 ]
 }
 
 # bats test_tags=unit
-@test "billboard-to-playlists: a failed playlist check exits 1" {
+@test "apple-music-billboard-playlists: a failed playlist check exits 1" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	STUB_SUMMARY="VERIFY FAILED x: 1 of 2" run_script -o "$T/r.csv"
 	[ "$status" -eq 1 ]
 }
 
 # bats test_tags=unit
-@test "billboard-to-playlists.js: selftest passes (originals win, best snapshot is atomic)" {
+@test "apple-music-billboard-playlists.js: selftest passes (originals win, best snapshot is atomic)" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	command -v yq >/dev/null || skip "yq not installed"
 	yq -o=json "$SRC_DIR/remove-music-duplicates.yaml" >"$T/rules.json"
-	run osascript -l JavaScript "$SRC_DIR/billboard-to-playlists.js" selftest "$T/rules.json" "" "" "" "$SRC_DIR"
+	run osascript -l JavaScript "$SRC_DIR/apple-music-billboard-playlists.js" selftest "$T/rules.json" "" "" "" "$SRC_DIR"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"selftest ok"* ]]
 }

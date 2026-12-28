@@ -207,6 +207,10 @@ documentation in [`PROMPT.md`](./PROMPT.md) for more details.
 Adds a new user to the local machine, configuring their UID, groups, password,
 and SSH keys.
 
+### `apple-music-billboard-playlists.sh`
+
+Goal: one atomic track per song, so a Billboard chart snapshot is a playlist and not a copy of the music. Each snapshot album ("Billboard 100 2012-01-28") is one week of a chart, so a song repeats once per week. This makes one playlist per snapshot, and every entry points at one atomic track per song: the original (same name and artist on a non-snapshot album, not protected, playable, using the rules in `remove-music-duplicates.yaml`), otherwise the best snapshot copy. Dry run by default: the CSV (stdout or `-o file`) lists each entry as ORIGINAL, ATOMIC or SHARED. `-f` backs up the library, then makes at most `-l` new playlists (default 5) and checks that each holds every entry; a failed check exits 1. It never deletes a track and never changes a playlist that already exists, so a rerun continues where the last stopped. `-a` sets the album regex that marks a snapshot. Needs macOS and `yq`.
+
 ### `change-string.sh`
 
 A utility to perform a global search and replace for a string in one or more

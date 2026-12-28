@@ -1,9 +1,9 @@
-// billboard-to-playlists.js — turn Billboard chart-snapshot albums into playlists in Music.app.
+// apple-music-billboard-playlists.js — turn Billboard chart-snapshot albums into playlists in Music.app.
 //
-// Driven by billboard-to-playlists.sh. Run directly:
-//   osascript -l JavaScript billboard-to-playlists.js report   rules.json out.csv [limit] [albumRegex] [scriptDir]
-//   osascript -l JavaScript billboard-to-playlists.js apply    rules.json out.csv [limit] [albumRegex] [scriptDir]
-//   osascript -l JavaScript billboard-to-playlists.js selftest rules.json "" "" "" scriptDir   # no Music.app needed
+// Driven by apple-music-billboard-playlists.sh. Run directly:
+//   osascript -l JavaScript apple-music-billboard-playlists.js report   rules.json out.csv [limit] [albumRegex] [scriptDir]
+//   osascript -l JavaScript apple-music-billboard-playlists.js apply    rules.json out.csv [limit] [albumRegex] [scriptDir]
+//   osascript -l JavaScript apple-music-billboard-playlists.js selftest rules.json "" "" "" scriptDir   # no Music.app needed
 //
 // A snapshot album ("Billboard 100 2012-01-28") is one week of a chart, so the same song sits on
 // many of them. Each snapshot becomes a playlist of the same name. A playlist entry points at ONE
