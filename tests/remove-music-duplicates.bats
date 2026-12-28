@@ -123,9 +123,9 @@ run_script() {
 	# 39 matched AAC 256 beats MP3 384 (Apple's own 256 kbps copy, never compared by bit rate); 41 uploaded AAC 256 (366 as MP3) loses to MP3 384 (42)
 	# 43 is a purchased local .m4a (owned, unlocked) and beats MP3 44; 45 (cloud-only) and 47 (.m4p locked) cannot be kept, so the MP3 is kept and they are left alone
 	# 34 is a 128 kbps uploaded AAC (183 as MP3) so the 320 kbps MP3 35 is kept; 36 is a 192 kbps AAC (274 as MP3) so it beats the 256 kbps MP3 37
-	# 30 is HLS media (protected, never grouped), 32 is AIFF (lossless, protected), 38 matches no rule
-	[[ "$output" == *'"keep":[3,10,13,14,16,19,21,23,25,26,35,36,39,42,43,46,48]'* ]]
-	[[ "$output" == *'"losers":[1,2,5,7,8,11,15,17,22,24,27,34,37,40,41,44]'* ]]
+	# 30 is HLS media (protected, never grouped), 32 is AIFF (owned lossless, beats MP3 33; 49 beats the matched AAC 50), 38 matches no rule
+	[[ "$output" == *'"keep":[3,10,13,14,16,19,21,23,25,26,32,35,36,39,42,43,46,48,49]'* ]]
+	[[ "$output" == *'"losers":[1,2,5,7,8,11,15,17,22,24,27,33,34,37,40,41,44,50]'* ]]
 }
 
 # bats test_tags=unit
@@ -145,8 +145,8 @@ run_script() {
 	sed 's/require_local_file: false/require_local_file: true/' "$SRC_DIR/remove-music-duplicates.yaml" | yq -o=json >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"keep":[3,11,13,15,16,19,21,23,25,26,35,36,39,42,43,46,48]'* ]]
-	[[ "$output" == *'"losers":[1,2,5,7,8,17,22,24,27,34,37,40,41,44]'* ]]
+	[[ "$output" == *'"keep":[3,11,13,15,16,19,21,23,25,26,32,35,36,39,42,43,46,48,49]'* ]]
+	[[ "$output" == *'"losers":[1,2,5,7,8,17,22,24,27,33,34,37,40,41,44]'* ]]
 }
 
 # bats test_tags=unit
@@ -157,8 +157,8 @@ run_script() {
 	sed 's/\(name: matched-aac.*\)rank: 0}/\1rank: 5}/' "$SRC_DIR/remove-music-duplicates.yaml" | yq -o=json >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"keep":[5,10,13,14,16,19,21,23,24,26,35,36,39,42,43,46,48]'* ]]
-	[[ "$output" == *'"losers":[1,2,3,7,8,11,15,17,22,25,27,34,37,40,41,44]'* ]]
+	[[ "$output" == *'"keep":[5,10,13,14,16,19,21,23,24,26,32,35,36,39,42,43,46,48,49]'* ]]
+	[[ "$output" == *'"losers":[1,2,3,7,8,11,15,17,22,25,27,33,34,37,40,41,44,50]'* ]]
 }
 
 # bats test_tags=unit
@@ -210,7 +210,7 @@ run_script() {
 	yq -o=json "$SRC_DIR/remove-music-duplicates.yaml" >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"groups":12'* ]]
+	[[ "$output" == *'"groups":14'* ]]
 	[[ "$output" == *'"spot":5'* ]]
 	[[ "$output" == *'"spotKeepsFirst":true'* ]]
 }

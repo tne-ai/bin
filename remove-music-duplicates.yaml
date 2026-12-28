@@ -17,13 +17,14 @@ duration_tolerance_s: 10
 # beats 320 kbps MP3; 192 kbps AAC (274) loses to 320 and beats 256. When a group holds both
 # codecs the better one is tried first as the keeper; rank only orders copies of the same codec.
 # Exception, matched_cloud: Apple delivers a matched song as 256 kbps iTunes Plus AAC from its own
-# master and never compares it with your file's bit rate, so a matched AAC beats any MP3.
+# master and never compares it with your file's bit rate, so a matched AAC beats any lossy MP3 (lossless still wins).
 # Sources and the decision: plans/2026-12-27-music-dedupe-quality-and-rules.md
 # Informal evidence, see remove-music-duplicates.sh header and the Hydrogenaudio link above.
 quality:
   aac_kind: "AAC|MPEG-4 audio"
   aac_efficiency: 0.7
   matched_cloud: "^matched$"
+  matched_as_mp3_kbps: 1000          # a matched AAC counts as this: above any lossy MP3, below lossless
 
 # why: says what a protect rule protects. A track no rule matches is UNCLASSIFIED: never touched,
 # counted in the summary, and the script exits 3. Run -k to list every kind and cloud status
@@ -36,11 +37,13 @@ rules:
   - {name: apple-owned, cloud: "purchased|subscription|prerelease|no ?longer", protect: true, why: "Apple holds it"}
   # Copy-protected or streamed kinds: Purchased/Protected (FairPlay), Apple Music downloads and
   # HLS media (a streamed .movpkg package, FairPlay-encrypted, no standalone file).
-  - {name: apple-kind, kind: "purchased|apple music|protected|hls", protect: true, why: "copy protected or streamed"}
-  # lossless is never replaced by a lossy copy
-  - {name: lossless, kind: "AIFF|WAV|lossless|FLAC", protect: true, why: "lossless, better than any lossy copy"}
+  - {name: apple-kind, kind: "apple music|protected|hls", protect: true, why: "copy protected or streamed"}
   # a catalog entry whose file details Music has not loaded: no kind, no bit rate
   - {name: unresolved, kind: "^$", protect: true, why: "Music has not loaded its file details"}
+  # Owned lossless files (AIFF, WAV, Apple Lossless) are unencrypted and rank first. Their bit rate
+  # (about 1,411 kbps) beats any lossy copy, so a lossy duplicate goes and a lossless file is never
+  # deleted for one.
+  - {name: lossless, kind: "AIFF|WAV|lossless|FLAC", rank: -1}
   - {name: matched-aac, kind: "AAC|MPEG-4 audio", cloud: "^matched$", rank: 0}
   - {name: uploaded-aac, kind: "AAC|MPEG-4 audio", cloud: "^uploaded$", rank: 0}
   - {name: uploaded-mp3, kind: "MPEG audio|MP3", cloud: "^uploaded$", rank: 1}
