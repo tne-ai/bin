@@ -238,9 +238,9 @@ popd >/dev/null
 # Sourcing .profile is unsafe here: .profile chains to .bashrc, and with set -eo
 # pipefail any non-zero exit in that chain kills this script prematurely.
 HOMEBREW_PREFIX="/opt/homebrew"
-if uname | grep -q Linux; then
+if grep -q Linux < <(uname); then
 	HOMEBREW_PREFIX="/home/linuxbrew/.linuxbrew"
-elif uname | grep -q Darwin && uname -m | grep -q x86_64; then
+elif grep -q Darwin < <(uname) && [[ $(uname -m) == x86_64 ]]; then
 	HOMEBREW_PREFIX="/usr/local"
 fi
 if [[ -x "$HOMEBREW_PREFIX/bin/brew" ]]; then
@@ -311,7 +311,7 @@ if [[ $OSTYPE =~ darwin ]]; then
 	# deprecated use 1Password mode
 	# read -rp "$SCRIPTNAME: Login with Google Drive with Veracrypt vault, press enter when done"
 	# open -a "Google Drive"
-elif [[ $OSTYPE =~ linux ]] && lspci | grep -q VMware; then
+elif [[ $OSTYPE =~ linux ]] && grep -q VMware < <(lspci); then
 	echo "In VMWare assume we use 1Password and SS keys from the host"
 elif ! command -v 1password >/dev/null; then
 	# https://support.1password.com/install-linux/

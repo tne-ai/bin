@@ -81,7 +81,7 @@ _REQUIRED_SECRETS=(
 export LM_STUDIO_API_TOKEN="${LM_STUDIO_API_TOKEN:-lm-studio}"
 # Self-resolve: if any env var is still an op:// URI (non-interactive shell, no parent op inject),
 # resolve all at once via op inject before validation.
-if printenv | grep '=op://' >/dev/null; then
+if grep -q '=op://' < <(printenv); then
 	eval "$(printenv | grep '=op://' | sed 's/^/export /' | op inject 2>/dev/null)" || {
 		echo "ERROR: op inject failed — 1Password may be locked. Run: eval \$(op signin)" >&2
 		exit 1

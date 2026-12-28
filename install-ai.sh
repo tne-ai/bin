@@ -996,7 +996,7 @@ fi
 
 log_verbose "verify Codex ChatGPT login (runs codex login if not logged in)"
 if command -v codex >/dev/null 2>&1; then
-	if ! codex login status 2>&1 | grep "Logged in" >/dev/null; then
+	if ! grep -q "Logged in" < <(codex login status 2>&1); then
 		log_warning "Codex not logged in. Run: codex login  (select 'Sign in with ChatGPT')"
 		log_warning "Then set CODEX_CHATGPT=true in your shell profile and unset OPENAI_API_KEY"
 	else
@@ -1116,14 +1116,14 @@ if command -v claude &>/dev/null; then
 		code-simplifier@claude-plugins-official commit-commands@claude-plugins-official \
 		hookify@claude-plugins-official figma@claude-plugins-official \
 		playwright@claude-plugins-official; do
-		if claude plugin list 2>/dev/null | grep "$plugin" >/dev/null; then
+		if grep -q "$plugin" < <(claude plugin list 2>/dev/null); then
 			claude plugin disable "$plugin" 2>/dev/null || true
 		fi
 	done
 
 	log_verbose "Claude Code: removing MCPs that native tools supersede"
 	remove_mcp() {
-		if CLAUDECODE='' claude mcp list 2>/dev/null | grep "^$1:" >/dev/null; then
+		if grep -q "^$1:" < <(CLAUDECODE='' claude mcp list 2>/dev/null); then
 			CLAUDECODE='' claude mcp remove "$1" 2>/dev/null || log_warning "Failed to remove MCP $1"
 		fi
 	}
@@ -1137,7 +1137,7 @@ if command -v claude &>/dev/null; then
 	# MCP registration (http and stdio servers)
 	add_mcp_http() {
 		local name="$1" url="$2"
-		if CLAUDECODE='' claude mcp list 2>/dev/null | grep "^${name}:" >/dev/null; then
+		if grep -q "^${name}:" < <(CLAUDECODE='' claude mcp list 2>/dev/null); then
 			log_verbose "MCP $name already registered; skipping"
 		elif CLAUDECODE='' claude mcp add --transport http --scope user "$name" "$url" 2>/dev/null; then
 			log_verbose "MCP $name registered (url=$url)"
@@ -1148,7 +1148,7 @@ if command -v claude &>/dev/null; then
 	add_mcp_stdio() {
 		local name="$1"
 		shift
-		if CLAUDECODE='' claude mcp list 2>/dev/null | grep "^${name}:" >/dev/null; then
+		if grep -q "^${name}:" < <(CLAUDECODE='' claude mcp list 2>/dev/null); then
 			log_verbose "MCP $name already registered; skipping"
 		elif CLAUDECODE='' claude mcp add --scope user "$name" -- "$@" 2>/dev/null; then
 			log_verbose "MCP $name registered (cmd=$*)"

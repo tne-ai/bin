@@ -444,7 +444,7 @@ cmd_push() {
 
 		# Check for upstream remote and autodetect its default branch
 		has_upstream=false
-		if git remote | grep -q "^${upstream_remote}$"; then
+		if grep -q "^${upstream_remote}$" < <(git remote); then
 			has_upstream=true
 			if [[ -z "$upstream_default" ]]; then
 				upstream_default=$(git_default_branch "$upstream_remote")
@@ -523,8 +523,7 @@ cmd_push() {
 			[[ -z "$gitlink_path" ]] && continue
 			declared=false
 			if [[ -f .gitmodules ]] &&
-				git config -f .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null |
-				awk '{print $2}' | grep -qx "$gitlink_path"; then
+				grep -qx "$gitlink_path" < <(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null | awk '{print $2}'); then
 				declared=true
 			fi
 			if ! $declared; then
@@ -706,7 +705,7 @@ cmd_push() {
 			[[ -n "$push_output" ]] && echo "$push_output"
 			return 0
 		fi
-		if echo "$push_output" | grep -qiE "archived|read.only|deny.*push|403|protected branch"; then
+		if grep -qiE "archived|read.only|deny.*push|403|protected branch" <<<"$push_output"; then
 			log_warning "$repo_name: read-only or archived repo, skipping push"
 		else
 			log_verbose "warning: $repo_name push failed: $push_output"
@@ -835,7 +834,7 @@ cmd_push() {
 			fi
 
 			# Upstream rebase if upstream remote exists
-			if git remote | grep -q "^${UPSTREAM_REMOTE}$"; then
+			if grep -q "^${UPSTREAM_REMOTE}$" < <(git remote); then
 				upstream_default=$(git_default_branch "$UPSTREAM_REMOTE")
 				log_verbose "$local_name: rebasing onto $UPSTREAM_REMOTE/$upstream_default"
 				$DRY_RUN git rebase "$UPSTREAM_REMOTE/$upstream_default" ||
@@ -1296,7 +1295,7 @@ cmd_fix() {
 			# remote URL was never recorded (or was removed).  We can't
 			# guess the right URL, so this is always a manual fix.
 			# ---------------------------------------------------------
-			if ! (cd "$full_path" && git remote 2>/dev/null | grep -q .); then
+			if ! (cd "$full_path" && grep -q . < <(git remote 2>/dev/null)); then
 				echo "${indent}NOREMOTE: $display_path (no remotes configured)"
 				PROBLEMS+=("NOREMOTE: $display_path")
 				continue

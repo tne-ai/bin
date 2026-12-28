@@ -155,7 +155,7 @@ elif in_os linux; then
 	if ! grep -q "^docker" /etc/group; then
 		log_exit 1 no docker group you should create with usermod -aG or iam-key
 	fi
-	if ! groups | grep docker >/dev/null; then
+	if ! grep -q docker < <(groups); then
 		log_warning not in docker group did you edit /opt/tongfamily/iam-key.conf.yml to
 		log_warning to allow dev-ssh to use docker next sudo service iam-key restart
 		log_exit 2 "otherwise manually add usermod -aG docker and relogin"

@@ -53,4 +53,4 @@ else
 	log "postgres ready on :$POSTGRES_PORT"
 fi
 
-psql -lqt 2>/dev/null | grep -q "$LITELLM_DB" || createdb "$LITELLM_DB" 2>/dev/null || true
+grep -q "$LITELLM_DB" < <(psql -lqt 2>/dev/null) || createdb "$LITELLM_DB" 2>/dev/null || true

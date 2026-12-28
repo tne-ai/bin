@@ -69,7 +69,7 @@ package_install starship
 log_verbose "Install Nerd Font for Starship glyphs (MesloLGS NF already installed by p10k; keeping it)"
 # Starship works with any Nerd Font — MesloLGS NF is already present from the p10k era.
 # Install JetBrains Mono Nerd Font as an alternative with broader glyph coverage.
-if $FORCE || ! fc-list 2>/dev/null | grep -qi "JetBrainsMono"; then
+if $FORCE || ! grep -qi "JetBrainsMono" < <(fc-list 2>/dev/null); then
 	package_install font-jetbrains-mono-nerd-font ||
 		log_verbose "JetBrainsMono Nerd Font not available via brew cask — using MesloLGS NF"
 fi

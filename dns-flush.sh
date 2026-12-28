@@ -49,7 +49,7 @@ if in_os mac; then
 else
 	log_verbose with Ubuntu 16.04 dsnmasq set to no cache by default
 	# https://ubuntuforums.org/showthread.php?t=2342883
-	if sudo service nscd status | grep -q running; then
+	if grep -q running < <(sudo service nscd status); then
 		log_verbose found nscd so restarting it as cache
 		sudo service nscd restart
 	fi

@@ -16,9 +16,9 @@ if ((${#DEFAULT_SHARE_USER[@]} > 0)); then SHARE_USER=("${SHARE_USER[@]:-${DEFAU
 SHARE_ROOT="${SHARE_ROOT:-/home}"
 
 if [[ ! -v DEFAULT_SHARE ]]; then
-	find /home -maxdepth 1 | cut -d '/' -f 3 | mapfile -t DEFAULT_SHARE
+	mapfile -t DEFAULT_SHARE < <(find /home -mindepth 1 -maxdepth 1 | cut -d '/' -f 3)
 fi
-if ((${#DEFAULT_SHARE[@]} > 0)); then SHARE=("${SHARE[@]}:-${DEFAULT_SHARE[@]}"); fi
+if ((${#DEFAULT_SHARE[@]} > 0)); then SHARE=("${SHARE[@]:-${DEFAULT_SHARE[@]}}"); fi
 
 OPTIND=1
 export FLAGS="${FLAGS:-""}"

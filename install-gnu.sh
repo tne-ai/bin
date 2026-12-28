@@ -120,7 +120,7 @@ log_verbose util-linux
 package_install util-linux
 
 log_verbose bash link
-if ! command -v bash | grep -q "$(brew --prefix)/bin"; then
+if ! grep -q "$(brew --prefix)/bin" < <(command -v bash); then
 	brew link --overwrite bash
 fi
 
