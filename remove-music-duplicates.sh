@@ -192,7 +192,8 @@ if [[ -s $UNMATCHED ]]; then
 		echo "No rule matches kind \"$kind\" with cloud status \"$cloud\" ($count tracks); they were skipped." >&2
 		printf '  [p]rotect (never touch), a rank number to deduplicate at (0 is kept first), or [s]kip for now: ' >&2
 		answer=""
-		read -r answer || answer=s
+		# no answer within a minute (a cron job, a background run) means skip, never hang
+		read -r -t 60 answer || answer=s
 		case "$answer" in
 		p | P) add_rule "$kind" "$cloud" protect && echo "  added a protect rule to $RULES" >&2 ;;
 		[0-9]*) add_rule "$kind" "$cloud" "$answer" && echo "  added a rank $answer rule to $RULES" >&2 ;;

@@ -247,3 +247,17 @@ STUB
 	run yq '.rules[-1] | .rank' "$T/rules.yaml"
 	[ "$output" = "4" ]
 }
+
+# bats test_tags=unit
+@test "remove-music-duplicates: no unmatched kinds means no prompt" {
+	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
+	cat >"$T/bin/osascript" <<'STUB'
+#!/usr/bin/env bash
+printf 'action,id\n' >"$6"
+: >"${11}"
+echo "0 tracks scanned"
+STUB
+	run bash -c 'sleep 30 | env PATH="$1/bin:$PATH" WS_DIR="$1/ws" HOME="$1/home" timeout 20 bash "$2/remove-music-duplicates.sh" -o "$1/r.csv"' _ "$T" "$SRC_DIR"
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"No rule matches"* ]]
+}

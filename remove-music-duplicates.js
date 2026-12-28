@@ -328,7 +328,7 @@ function run(argv) {
   }
   var p = plan(tracks, cfg);
   if (argv[7]) {   // kind, cloud status and count of every unmatched pair, for the wrapper to ask about
-    $(p.unmatched.map(function (r) { return [r[3], r[4], r[5]].join('\t'); }).join('\n') + '\n')
+    $(p.unmatched.map(function (r) { return [r[3], r[4], r[5]].join('\t') + '\n'; }).join(''))
       .writeToFileAtomicallyEncodingError(argv[7], true, $.NSUTF8StringEncoding, null);
   }
   var text = p.rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n') + '\n';
