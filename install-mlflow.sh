@@ -84,7 +84,7 @@ if ! command -v brew >/dev/null 2>&1; then
 fi
 brew tap tne-ai/tne-tap git@github.com:tne-ai/homebrew-tne-tap 2>/dev/null || true
 brew trust tne-ai/tne-tap 2>/dev/null || true
-if brew list --formula 2>/dev/null | grep -qx mlflow && ! $FORCE; then
+if grep -qx mlflow < <(brew list --formula 2>/dev/null) && ! $FORCE; then
 	log_verbose "mlflow already installed via brew -- skipping"
 else
 	if $FORCE; then

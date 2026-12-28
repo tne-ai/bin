@@ -149,13 +149,13 @@ if $LIMA; then
 	# https://github.com/lima-vm/lima
 	package_install lima
 	log_verbose "Starting default Lima instance"
-	if limactl list -q 2>/dev/null | grep -q "^default$"; then
+	if grep -q "^default$" < <(limactl list -q 2>/dev/null); then
 		log_verbose "Lima default instance already exists"
 	else
 		# limactl start may exit non-zero on first boot due to provisioning
 		# timeout even though the VM starts successfully; verify status after
 		limactl start --timeout=10m || true
-		if ! limactl list 2>/dev/null | grep -q "Running"; then
+		if ! grep -q "Running" < <(limactl list 2>/dev/null); then
 			log_warning "Lima default instance may not have started correctly"
 		fi
 	fi
@@ -270,7 +270,7 @@ if $COLIMA; then
 		done
 
 		# Check if colima-buildx already exists (handle * suffix when active)
-		if docker buildx ls 2>/dev/null | grep -q "^colima-buildx"; then
+		if grep -q "^colima-buildx" < <(docker buildx ls 2>/dev/null); then
 			log_verbose "colima-buildx already exists, ensuring it is active"
 			docker buildx use colima-buildx
 			docker buildx inspect colima-buildx --bootstrap 2>/dev/null ||

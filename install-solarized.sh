@@ -120,7 +120,7 @@ elif [[ $(desktop_environment) =~ xfce ]]; then
 		log_verbose "$color_dir is the name of the directory $color terminal scheme"
 		color_dest="$color_dir/xfce4/terminal"
 		mkdir -p "$color_dest"
-		cp -rn "$color_terminalrc" "$color_dest"
+		cp -Rn "$color_terminalrc" "$color_dest"
 		log_verbose "to change to $color color scheme run"
 		log_verbose "XDG_CONFIG_HOME=$color_dir xfce4-terminal"
 	done

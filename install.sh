@@ -43,6 +43,8 @@ NO_SUDO_PASSWORD="${NO_SUDO_PASSWORD:=false}"
 NEW_HOSTNAME="${NEW_HOSTNAME:-"$HOSTNAME"}"
 FORCE="${FORCE:-false}"
 MAC_SYSTEM_UPDATE="${MAC_SYSTEM_UPDATE:-false}"
+# install tier: min | default | max (r-cto-dev216-install-tiers)
+INSTALL_TIER="${INSTALL_TIER:-default}"
 WS_DIR="${WS_DIR:-$HOME/ws}"
 DATA="${DATA:-$WS_DIR/data}"
 DATA_REPO_URL="${DATA_REPO_URL:-git@github.com:tne-ai/data}"
@@ -59,7 +61,7 @@ ACCOUNTS="${ACCOUNTS:-false}"
 # which user is the source of secrets
 
 OPTIND=1
-while getopts "a:b:c:de:f:g:hi:j:k:l:mn:o:p:q:r:s:tu:vw:xy:zD:" opt; do
+while getopts "a:b:c:de:f:g:hi:j:k:l:mn:o:p:q:r:s:tu:vw:xy:zD:T:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -79,6 +81,9 @@ while getopts "a:b:c:de:f:g:hi:j:k:l:mn:o:p:q:r:s:tu:vw:xy:zD:" opt; do
 				   -d $(! $DEBUGGING || echo "no ")debugging
 				   -v $(! $VERBOSE || echo "not ")verbose
 				   -h you are reading it now
+
+			Install tier, passed on to user-install.sh:
+				   -T install tier: min, default or max (default: $INSTALL_TIER)
 
 			Make sure these defaults are correct for your organization:
 				   -e Email for user (default: $GIT_EMAIL)
@@ -217,6 +222,9 @@ while getopts "a:b:c:de:f:g:hi:j:k:l:mn:o:p:q:r:s:tu:vw:xy:zD:" opt; do
 	D)
 		DOCKER_INSTALL="$OPTARG"
 		;;
+	T)
+		INSTALL_TIER="$OPTARG"
+		;;
 	*)
 		echo "$opt not valid"
 		;;
@@ -232,6 +240,9 @@ source_lib lib-util.sh lib-version-compare.sh lib-git.sh \
 	lib-ssh.sh lib-install.sh lib-docker.sh \
 	lib-keychain.sh lib-config.sh
 shift $((OPTIND - 1))
+# children, including user-install.sh, read INSTALL_TIER from the environment
+install_tier_set "$INSTALL_TIER" || exit 1
+log_verbose "install tier is $INSTALL_TIER"
 
 log_verbose "Run pre-install.sh to get brew and 1Password installed."
 log_verbose "pre-install.sh can be run standalone to bootstrap everything"
@@ -491,8 +502,10 @@ log_verbose "installing development and devops systems"
 "$SCRIPT_DIR/install-google-cloud-sdk.sh"
 # Jupyter not used, use claude instead
 # "$SCRIPT_DIR/install-jupyter.sh"
-"$SCRIPT_DIR/install-google-chrome.sh"
-if in_os mac; then cask_install brave-browser signal wechat whatsapp; fi
+if install_tier_at_least default; then
+	"$SCRIPT_DIR/install-google-chrome.sh"
+	if in_os mac; then cask_install brave-browser signal wechat whatsapp; fi
+fi
 "$SCRIPT_DIR/install-vscode.sh"
 "$SCRIPT_DIR/install-ai.sh"
 
@@ -500,8 +513,10 @@ if in_os mac; then cask_install brave-browser signal wechat whatsapp; fi
 log_verbose "Running AI stack health check (compass.sh --status)"
 "$SCRIPT_DIR/compass.sh" --status || log_warning "compass.sh --status reported issues — review output above"
 
-"$SCRIPT_DIR/install-messaging.sh"
-"$SCRIPT_DIR/install-pomodoro.sh"
+if install_tier_at_least default; then
+	"$SCRIPT_DIR/install-messaging.sh"
+	"$SCRIPT_DIR/install-pomodoro.sh"
+fi
 
 "$SCRIPT_DIR/install-ssh.sh"
 log_verbose Also allow ssh into this machine so you can switch to using consoler
@@ -577,7 +592,7 @@ if [[ $NEW_HOSTNAME != "$HOSTNAME" ]]; then
 fi
 
 if ! groups | grep docker; then
-	if sudo service iam-key status | grep running >/dev/null; then
+	if grep -q running < <(sudo service iam-key status); then
 		log_warning "$USER is not in group docker"
 		log_warning edit the /etc/opt/tongfamily/iam-key.conf.yml to allow docker
 		log_warning and also sudo, sudonopass and sambashare

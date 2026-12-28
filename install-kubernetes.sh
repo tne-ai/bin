@@ -190,7 +190,7 @@ if $KIND; then
 			command -v kind && source <(kind completion zsh) || true
 		EOF
 	fi
-	if ! kind get clusters | grep -q kind; then
+	if ! grep -q kind < <(kind get clusters); then
 		log_verbose "No Kind cluster creating it"
 		kind create cluster
 	fi

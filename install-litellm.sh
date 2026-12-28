@@ -285,7 +285,7 @@ if command -v psql >/dev/null 2>&1; then
 		((_pg_timeout--))
 	done
 	if pg_isready -q 2>/dev/null; then
-		if psql -lqt 2>/dev/null | grep -q "^\s*${LITELLM_DB}\s*|"; then
+		if grep -q "^\s*${LITELLM_DB}\s*|" < <(psql -lqt 2>/dev/null); then
 			log_verbose "PostgreSQL DB '$LITELLM_DB' already exists"
 		else
 			if createdb "$LITELLM_DB" 2>/dev/null; then
@@ -312,7 +312,7 @@ if ! command -v brew >/dev/null 2>&1; then
 else
 	brew tap tne-ai/tne-tap git@github.com:tne-ai/homebrew-tne-tap 2>/dev/null || true
 	brew trust tne-ai/tne-tap 2>/dev/null || true
-	if ! brew list --formula 2>/dev/null | grep -qx litellm; then
+	if ! grep -qx litellm < <(brew list --formula 2>/dev/null); then
 		log_verbose "installing litellm via brew (tne-ai/tne-tap)"
 		brew install tne-ai/tne-tap/litellm || log_warning "litellm brew install failed"
 	fi
@@ -408,7 +408,7 @@ _check_service "temporal" "${TEMPORAL_PORT:-7233}"
 
 # DB connectivity check (spend tracking)
 if pg_isready -q 2>/dev/null; then
-	if psql -lqt 2>/dev/null | grep -q "^\s*${LITELLM_DB}\s*|"; then
+	if grep -q "^\s*${LITELLM_DB}\s*|" < <(psql -lqt 2>/dev/null); then
 		log_verbose "✅ postgres DB '$LITELLM_DB' — exists (spend tracking enabled)"
 	else
 		log_warning "❌ postgres DB '$LITELLM_DB' — missing (spend tracking disabled)"

@@ -29,7 +29,7 @@ check_var LITELLM_MASTER_KEY "generate random, set in 1Password"
 
 echo ""
 echo "══ PLAN providers requiring OAuth (no API key) ══════════"
-if cliproxyapi status 2>/dev/null | grep -q authenticated; then
+if grep -q authenticated < <(cliproxyapi status 2>/dev/null); then
 	printf "  %-28s ✓ authenticated\n" "Gemini (CLIProxyAPI)"
 else
 	printf "  %-28s ✗ run: make ai-auth PROVIDER=gemini\n" "Gemini (CLIProxyAPI)"

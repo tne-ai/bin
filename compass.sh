@@ -370,7 +370,7 @@ _PROBE="$(curl -s -m 15 -X POST "http://localhost:$LITELLM_PORT/v1/chat/completi
 	log_warning "could not reach litellm to verify secret injection (network error); proceeding anyway."
 	_PROBE=""
 }
-if echo "$_PROBE" | grep -q "Missing credentials"; then
+if grep -q "Missing credentials" <<<"$_PROBE"; then
 	log_message "ERROR — litellm is up but running without injected secrets (Missing credentials)."
 	log_message "this happens when litellm was started outside an authenticated op run session."
 	die "fix — pkill -f 'litellm --config' && rerun compass.sh from an authenticated interactive shell."
@@ -389,13 +389,13 @@ fi
 if port_open "$LITELLM_PORT" && [[ -n "${LITELLM_MASTER_KEY:-}" ]]; then
 	_models_resp=$(curl -s -m 5 "http://localhost:$LITELLM_PORT/v1/models" \
 		-H "Authorization: Bearer $LITELLM_MASTER_KEY" 2>/dev/null)
-	if ! echo "$_models_resp" | grep -q '"data"[[:space:]]*:[[:space:]]*\['; then
+	if ! grep -q '"data"[[:space:]]*:[[:space:]]*\[' <<<"$_models_resp"; then
 		# Truncate before logging — the response body is server-controlled and
 		# could echo back header/auth context in an error payload; cap it so a
 		# malformed or unexpectedly verbose error never dumps sensitive content
 		# into TNE_LOG_DIR in full.
 		_models_resp_trunc="${_models_resp:0:200}"
-		if echo "$_models_resp" | grep -qi "no_db_connection\|No connected db"; then
+		if grep -qi "no_db_connection\|No connected db" <<<"$_models_resp"; then
 			# Specific root cause seen in production: general_settings.master_key /
 			# .database_url were missing from config.yaml, so litellm never wired
 			# env DATABASE_URL/LITELLM_MASTER_KEY into its Prisma client — every

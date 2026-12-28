@@ -352,7 +352,7 @@ except Exception:
 	fi
 
 	# Liveness check — never trust a hint the provider no longer serves.
-	if [[ -n "$model_ids" ]] && ! echo "$model_ids" | grep -qxF "$hinted"; then
+	if [[ -n "$model_ids" ]] && ! grep -qxF "$hinted" <<<"$model_ids"; then
 		log_verbose "model-sync: $key_name.$tier hint '$hinted' no longer live — ignoring"
 		return 1
 	fi
@@ -557,7 +557,7 @@ for m in data.get('models', []):
 		fi
 
 		# Validate: result must be one of the listed model IDs
-		if [[ -n "$result" ]] && echo "$model_list" | grep -qxF "$result"; then
+		if [[ -n "$result" ]] && grep -qxF "$result" <<<"$model_list"; then
 			echo "$result"
 			return 0
 		fi
@@ -1587,7 +1587,7 @@ _lms_resolve_family() {
 	if [[ -z "$new_key" ]]; then
 		# nothing newly appeared on disk: either already downloaded from a
 		# prior run, or the term itself matched an existing exact key.
-		new_key="$(echo "$after" | grep -i -m1 -- "$term" || true)"
+		new_key="$(grep -i -m1 -- "$term" <<<"$after" || true)"
 	fi
 	if [[ -z "$new_key" ]]; then
 		log_warning "could not determine resolved model key for family '$term' after lms get -y"
