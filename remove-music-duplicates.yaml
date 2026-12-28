@@ -39,6 +39,8 @@ rules:
   # HLS media (a streamed .movpkg package, FairPlay-encrypted, no standalone file).
   - {name: apple-kind, kind: "apple music|protected|hls", protect: true, why: "copy protected or streamed"}
   # a catalog entry whose file details Music has not loaded: no kind, no bit rate
+  # Protected for now. Planned: delete when an identical normal track exists, warn when none does
+  # (plans/2026-12-27-music-dedupe-unresolved-entries.md). 151 entries on 2026-12-27: 140 identical, 2 other album, 9 none.
   - {name: unresolved, kind: "^$", protect: true, why: "Music has not loaded its file details"}
   # A ghost is a dead entry: no file on disk and no copy in the cloud (cloud status per keeper.ghost_cloud).
   # It can never be kept, and goes whenever its group has a keeper.
