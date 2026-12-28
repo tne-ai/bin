@@ -3,6 +3,9 @@
 ##
 ## Find and remove duplicate tracks in Apple Music (macOS only)
 ##
+## Goal: mirror Apple's own match rules and leave no duplicates.
+## Apple matches a song by audio fingerprint and serves its own 256 kbps AAC, but it never deletes or replaces your local file (Apple Music User Guide, cached 2026-12-27), so a matched song stays in the library twice until something removes the extra. This script removes it, keeping the copy Apple would deliver.
+##
 ## Duplicate: same name, artist and album, durations within duration_tolerance_s (10 s).
 ## Why 10 s: the exact title+album already separates live, edit and remaster versions, so the
 ## duration test only guards one title twice on one album ("Intro"), and re-encodes of one
