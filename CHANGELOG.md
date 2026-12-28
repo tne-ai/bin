@@ -4,6 +4,13 @@
 
 ### Added
 
+- `billboard-to-playlists.sh`: turn Billboard chart-snapshot albums into playlists, one per
+  snapshot. Every entry points at one atomic track per song: the original (same name and
+  artist, on another album, not protected, playable, using the rules in
+  `remove-music-duplicates.yaml`), else the best snapshot copy. Dry run by default (CSV rows
+  ORIGINAL, ATOMIC or SHARED); `-f` backs up the library and makes at most `-l` new playlists,
+  checks each is complete, and never deletes a track or changes an existing playlist. Bats
+  tests in `tests/billboard-to-playlists.bats`.
 - `remove-music-duplicates.sh`: remove duplicate Apple Music tracks, keeping Matched
   AAC over Uploaded MP3 over other MP3. The keep order is the table in
   `remove-music-duplicates.yaml`, which also lists the unlocked file types. Dry run
