@@ -65,21 +65,21 @@ run_script() {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	run_script -f -o "$T/r.csv"
 	[ "$status" -eq 0 ]
-	grep -q " apply .* 25 5 .*remove-music-duplicates-unmatched[^ ]*$" "$STUB_LOG"
+	grep -q " apply .* 25 5 .*remove-music-duplicates-unmatched[^ ]* [01]$" "$STUB_LOG"
 }
 
 # bats test_tags=unit
 @test "remove-music-duplicates: -l sets the limit" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	run_script -f -l 7 -o "$T/r.csv"
-	grep -q " apply .* 7 5 .*remove-music-duplicates-unmatched[^ ]*$" "$STUB_LOG"
+	grep -q " apply .* 7 5 .*remove-music-duplicates-unmatched[^ ]* [01]$" "$STUB_LOG"
 }
 
 # bats test_tags=unit
 @test "remove-music-duplicates: -a and -b pass an artist and album filter to osascript" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	run_script -a "Pink Floyd" -b "Wall" -o "$T/r.csv"
-	grep -q " 25 5 Pink Floyd Wall .*remove-music-duplicates-unmatched[^ ]*$" "$STUB_LOG"
+	grep -q " 25 5 Pink Floyd Wall .*remove-music-duplicates-unmatched[^ ]* [01]$" "$STUB_LOG"
 }
 
 # bats test_tags=unit
@@ -200,7 +200,7 @@ run_script() {
 @test "remove-music-duplicates: -s sets the spot check size" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
 	run_script -s 3
-	grep -q " report .* 25 3 .*remove-music-duplicates-unmatched[^ ]*$" "$STUB_LOG"
+	grep -q " report .* 25 3 .*remove-music-duplicates-unmatched[^ ]* [01]$" "$STUB_LOG"
 }
 
 # bats test_tags=unit
@@ -260,4 +260,29 @@ STUB
 	run bash -c 'sleep 30 | env PATH="$1/bin:$PATH" WS_DIR="$1/ws" HOME="$1/home" timeout 20 bash "$2/remove-music-duplicates.sh" -o "$1/r.csv"' _ "$T" "$SRC_DIR"
 	[ "$status" -eq 0 ]
 	[[ "$output" != *"No rule matches"* ]]
+}
+
+# bats test_tags=unit
+@test "remove-music-duplicates: -f checks the library afterwards, -V skips the check" {
+	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
+	run_script -f -o "$T/r.csv"
+	[ "$status" -eq 0 ]
+	grep -q " apply .* 1$" "$STUB_LOG"
+	run_script -f -V -o "$T/r.csv"
+	[ "$status" -eq 0 ]
+	grep -q " apply .* 0$" "$STUB_LOG"
+}
+
+# bats test_tags=unit
+@test "remove-music-duplicates: a failed post-delete check exits 1" {
+	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
+	cat >"$T/bin/osascript" <<'STUB'
+#!/usr/bin/env bash
+printf 'action,id\n' >"$6"
+: >"${11}"
+echo "VERIFY FAILED: 10 tracks, 0 duplicate groups, 0 still marked DELETE (expected at most 0), 0 of 1 keepers present; missing ids 7"
+STUB
+	run_script -f -o "$T/r.csv"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"post-delete check failed"* ]]
 }

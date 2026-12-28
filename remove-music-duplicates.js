@@ -3,7 +3,7 @@
 // Driven by remove-music-duplicates.sh. The keep order is data: remove-music-duplicates.yaml, passed in
 // as JSON (the wrapper converts it with yq). Run directly:
 //   osascript -l JavaScript remove-music-duplicates.js report   rules.json out.csv [limit] [spot] [artist] [album]
-//   osascript -l JavaScript remove-music-duplicates.js apply    rules.json out.csv [limit] [spot] [artist] [album]
+//   osascript -l JavaScript remove-music-duplicates.js apply    rules.json out.csv [limit] [spot] [artist] [album] [unmatchedFile] [verify 1|0]
 //   osascript -l JavaScript remove-music-duplicates.js kinds    rules.json out.csv   # every kind and cloud status, and its rule
 //   osascript -l JavaScript remove-music-duplicates.js selftest rules.json   # no Music.app needed
 //
@@ -293,6 +293,43 @@ function selftest(cfg) {
                           spotKeepsFirst: spot.every(function (g) { return g.indexOf('KEEP') === 0; }) });
 }
 
+// Read the library (optionally filtered) and plan it. A group is keyed by name, artist and album,
+// so filtering here keeps groups whole.
+function scan(lib, cfg, onlyArtist, onlyAlbum) {
+  var tracks = readTracks(lib);
+  if (onlyArtist || onlyAlbum) {
+    tracks = tracks.filter(function (t) {
+      return (!onlyArtist || String(t.artist).toLowerCase().indexOf(onlyArtist) >= 0) &&
+             (!onlyAlbum || String(t.album).toLowerCase().indexOf(onlyAlbum) >= 0);
+    });
+  }
+  var k = cfg.keeper || {};
+  if (k.require_local_file || k.cloud_copy || (k.unlocked_extensions || []).length) {
+    candidates(tracks, cfg).forEach(function (t) {
+      try {
+        var m = /\.([^.\/]+)$/.exec(String(lib.tracks.byId(t.id).location()));
+        t.local = true; t.ext = m ? m[1].toLowerCase() : '';
+      } catch (e) { t.local = false; t.ext = ''; }   // cloud-only: no file to read
+    });
+  }
+  return { tracks: tracks, p: plan(tracks, cfg) };
+}
+
+// Post-delete check, from a fresh read of the library: every keeper in the log is still there,
+// and the duplicate groups left are only the ones the limit (or a stop on failure) left undeleted.
+function verify(lib, cfg, onlyArtist, onlyAlbum, keptIds, expectedLeft) {
+  var again = scan(lib, cfg, onlyArtist, onlyAlbum), ids = {}, kept = {}, missing = [];
+  again.tracks.forEach(function (t) { ids[t.id] = true; });
+  keptIds.forEach(function (id) { kept[id] = true; });
+  Object.keys(kept).forEach(function (id) { if (!ids[id]) missing.push(id); });
+  var total = Object.keys(kept).length, left = again.p.losers.length;
+  var ok = !missing.length && left <= expectedLeft;
+  return (ok ? 'VERIFY OK' : 'VERIFY FAILED') + ': ' + again.tracks.length + ' tracks, ' +
+         again.p.groups.length + ' duplicate groups, ' + left + ' still marked DELETE (expected at most ' +
+         expectedLeft + '), ' + (total - missing.length) + ' of ' + total + ' keepers present' +
+         (missing.length ? '; missing ids ' + missing.join(' ') : '');
+}
+
 function run(argv) {
   var mode = argv[0] || 'report';
   if (['report', 'apply', 'kinds', 'selftest'].indexOf(mode) < 0) return 'mode must be report, apply, kinds or selftest';
@@ -307,26 +344,8 @@ function run(argv) {
 
   var Music = Application('Music');
   var lib = Music.libraryPlaylists.at(0);
-  var tracks = readTracks(lib);
-
-  // Optional filter. A group is keyed by name, artist and album, so filtering here keeps groups whole.
-  if (onlyArtist || onlyAlbum) {
-    tracks = tracks.filter(function (t) {
-      return (!onlyArtist || String(t.artist).toLowerCase().indexOf(onlyArtist) >= 0) &&
-             (!onlyAlbum || String(t.album).toLowerCase().indexOf(onlyAlbum) >= 0);
-    });
-  }
-
-  var k = cfg.keeper || {};
-  if (k.require_local_file || k.cloud_copy || (k.unlocked_extensions || []).length) {
-    candidates(tracks, cfg).forEach(function (t) {
-      try {
-        var m = /\.([^.\/]+)$/.exec(String(lib.tracks.byId(t.id).location()));
-        t.local = true; t.ext = m ? m[1].toLowerCase() : '';
-      } catch (e) { t.local = false; t.ext = ''; }   // cloud-only: no file to read
-    });
-  }
-  var p = plan(tracks, cfg);
+  var scanned = scan(lib, cfg, onlyArtist, onlyAlbum);
+  var tracks = scanned.tracks, p = scanned.p;
   if (argv[7]) {   // kind, cloud status and count of every unmatched pair, for the wrapper to ask about
     $(p.unmatched.map(function (r) { return [r[3], r[4], r[5]].join('\t') + '\n'; }).join(''))
       .writeToFileAtomicallyEncodingError(argv[7], true, $.NSUTF8StringEncoding, null);
@@ -346,7 +365,7 @@ function run(argv) {
     // Keeper validation loop. Per track: (1) the keeper must still be in the library,
     // (2) trash the file and delete the entry, (3) the entry must be gone and the keeper present.
     // The log holds id, status, path, name, keeper id and the keeper's kind and cloud status.
-    var log = ['id,status,path,name,keeper,keeper_kind,keeper_cloud'], done = 0;
+    var log = ['id,status,path,name,keeper,keeper_kind,keeper_cloud'], done = 0, keptIds = [];
     var inLib = function (id) { return lib.tracks.whose({ id: id }).length > 0; };
     for (var j = 0; j < n; j++) {
       var id = p.losers[j], kp = p.keeperOf[id], ref = lib.tracks.byId(id), where = '', title = '', st;
@@ -367,7 +386,7 @@ function run(argv) {
         for (var w = 0; w < 10 && inLib(id); w++) delay(0.5);
         if (inLib(id)) throw new Error('entry still present after delete');
         if (!inLib(kp.id)) throw new Error('keeper ' + kp.id + ' missing after delete');
-        done++; st = 'deleted';
+        done++; keptIds.push(kp.id); st = 'deleted';
       } catch (e) { st = 'failed: ' + e.message; }
       log.push([id, st, where, title, kp.id, kp.kind, kp.cloud].map(csvCell).join(','));
       if (st !== 'deleted') break;   // stop at the first failure so it can be inspected
@@ -376,6 +395,7 @@ function run(argv) {
     $(log.join('\n') + '\n').writeToFileAtomicallyEncodingError(logPath, true, $.NSUTF8StringEncoding, null);
     msg += '\ndeleted ' + done + ' of ' + p.losers.length + ' (limit ' + limit + '); log ' + logPath +
            '; re-run to continue';
+    if (argv[8] !== '0') msg += '\n' + verify(lib, cfg, onlyArtist, onlyAlbum, keptIds, p.losers.length - done);
   }
   return msg;
 }

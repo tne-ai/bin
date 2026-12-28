@@ -8,12 +8,12 @@ How the larger scripts in `bin` are put together. The script list is in
 Removes duplicate tracks from Apple Music on macOS. Policy is data
 (r-cto-dev123), the wrapper is thin, and the Music.app work is one JXA file.
 
-| Piece                          | Role                                                                                                                                               |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `remove-music-duplicates.sh`   | Flags (`-h -d -v -n -f -l -o -r -s`), checks (macOS, `yq`, numbers), library backup before `-f`, sends the CSV to stdout and the summary to stderr |
-| `remove-music-duplicates.yaml` | The rules table: which kind and cloud status ranks first, what is protected, tie-breaks, duration tolerance                                        |
-| `remove-music-duplicates.js`   | JXA run by `osascript`: reads Music in bulk, groups duplicates, applies the table, writes the CSV, prints the spot check, deletes in `apply` mode  |
-| `lib/lib-mac.sh`               | `mac_jxa` (run a JXA file) and `mac_music_backup` (copy the library bundle)                                                                        |
+| Piece                          | Role                                                                                                                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `remove-music-duplicates.sh`   | Flags (`-h -d -v -n -f -V -l -o -r -s`), checks (macOS, `yq`, numbers), library backup before `-f`, exit 1 when the JS reports `VERIFY FAILED`, sends the CSV to stdout and the summary to stderr |
+| `remove-music-duplicates.yaml` | The rules table: which kind and cloud status ranks first, what is protected, tie-breaks, duration tolerance                                                                                       |
+| `remove-music-duplicates.js`   | JXA run by `osascript`: reads Music in bulk, groups duplicates, applies the table, writes the CSV, prints the spot check, deletes in `apply` mode                                                 |
+| `lib/lib-mac.sh`               | `mac_jxa` (run a JXA file) and `mac_music_backup` (copy the library bundle)                                                                                                                       |
 
 ```text
 yaml --yq--> rules.json --+
@@ -23,6 +23,7 @@ Music.app --JXA--> tracks --> group (name+artist+album, length) --> rank by tabl
                          CSV (stdout / -o) <--- KEEP / DELETE rows <---+
                          spot check (stderr) <-- random groups
                          Music.delete(...)   <-- DELETE rows, -f only, at most -l
+                         verify()            <-- rescan: keepers present, no groups beyond the limit (-V skips)
 ```
 
 ### Decisions

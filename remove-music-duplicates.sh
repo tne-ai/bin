@@ -49,6 +49,7 @@ DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
 KINDS="${KINDS:-false}"
+VERIFY="${VERIFY:-true}"
 LIMIT="${LIMIT:-25}"
 REPORT="${REPORT:-""}"
 SPOT="${SPOT:-5}"
@@ -57,7 +58,7 @@ ALBUM="${ALBUM:-}"
 RULES="${RULES:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/remove-music-duplicates.yaml}"
 OPTIND=1
 export FLAGS="${FLAGS:-""}"
-while getopts "hdvnfka:b:l:o:r:s:" opt; do
+while getopts "hdvnfkVa:b:l:o:r:s:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -70,6 +71,8 @@ while getopts "hdvnfka:b:l:o:r:s:" opt; do
 			        -f force: back up the library, then delete the DELETE rows
 			        -k kinds: list every kind and cloud status in the library, the rule each reaches
 			           and whether it is protect, dedupe or UNMATCHED (no rule); changes nothing
+			        -V skip the check after -f (default: rescan, confirm every keeper is present and no
+			           duplicates beyond the -l limit remain; exit 1 if not)
 			        -a only artists containing this text, case-insensitive (default: all)
 			        -b only albums containing this text, case-insensitive (default: all)
 			        -l max tracks to delete per run (default: $LIMIT)
@@ -108,6 +111,9 @@ while getopts "hdvnfka:b:l:o:r:s:" opt; do
 		;;
 	k)
 		KINDS=true
+		;;
+	V)
+		VERIFY=false
 		;;
 	a)
 		ARTIST="$OPTARG"
@@ -167,9 +173,11 @@ fi
 log_verbose "mode=$MODE limit=$LIMIT spot=$SPOT artist=${ARTIST:-*} album=${ALBUM:-*} report=${REPORT:-stdout}"
 
 # the summary and spot check go to stderr so stdout is only the CSV
-SUMMARY="$(mac_jxa "$SCRIPT_DIR/remove-music-duplicates.js" "$MODE" "$RULES_JSON" "$CSV" "$LIMIT" "$SPOT" "$ARTIST" "$ALBUM" "$UNMATCHED")"
+SUMMARY="$(mac_jxa "$SCRIPT_DIR/remove-music-duplicates.js" "$MODE" "$RULES_JSON" "$CSV" "$LIMIT" "$SPOT" "$ARTIST" "$ALBUM" "$UNMATCHED" "$($VERIFY && echo 1 || echo 0)")"
 echo "$SUMMARY" >&2
 if [[ -z $REPORT ]]; then cat "$CSV"; fi
+VERIFY_FAILED=false
+if [[ $SUMMARY == *"VERIFY FAILED"* ]]; then VERIFY_FAILED=true; fi
 # Tracks no rule matches were skipped (never touched). Ask what to do with each kind and write
 # the answer to the rules table, so the next run handles it.
 
@@ -201,3 +209,5 @@ if [[ -s $UNMATCHED ]]; then
 		esac
 	done 3<"$UNMATCHED"
 fi
+$VERIFY_FAILED && log_error 1 "post-delete check failed, see the summary above"
+exit 0
