@@ -90,25 +90,80 @@ function bbSelftest(cfg) {
   if (act(6) !== 'ATOMIC:6') bad.push('protected lone song stays: ' + act(6));
   if (p.lists.length !== 2) bad.push('two playlists, got ' + p.lists.length);
   if (p.rows.some(function (r) { return r[4] === 3; })) bad.push('an original is never a snapshot row');
+  bbCollisionSelftest(p, bad);
   return bad.length ? 'SELFTEST FAILED\n' + bad.join('\n') : 'selftest ok';
 }
 
-// Create the playlists (at most limit new ones) and put the atomic tracks in. Never deletes.
-function bbApply(Music, lib, plan, limit) {
-  var made = 0, skipped = 0, bad = [];
+// A fake Music holding some playlists, enough to run bbApply: whose/make/delete/duplicate.
+function bbFakeMusic(existing) {
+  var lists = existing.map(function (e) { return { name: e[0], smart: e[1], tracks: new Array(e[2]) }; });
+  var M = {
+    lists: lists, deleted: [],
+    userPlaylists: { whose: function (q) {
+      return lists.filter(function (l) { return l.name === q.name; }).map(function (l) {
+        return { smart: function () { return l.smart; }, tracks: l.tracks, ref: l };
+      });
+    } },
+    make: function (o) { var l = { name: o.withProperties.name, smart: false, tracks: [] }; lists.push(l); return l; },
+    duplicate: function (t, o) { o.to.tracks.push(t); },
+    delete: function (h) { M.deleted.push(h.ref.name); lists.splice(lists.indexOf(h.ref), 1); }
+  };
+  return M;
+}
+
+// Name collisions: skip leaves it and warns, prefix makes "<prefix><name>", replace deletes and remakes.
+function bbCollisionSelftest(plan, bad) {
+  var lib = { tracks: { byId: function (id) { return id; } } };
+  [['skip', 'WARN skipped "Billboard 100 2012-01-28": smart playlist with 5 tracks', 2, 0],
+   ['prefix', 'made "Atomic Billboard 100 2012-01-28" instead', 3, 0],
+   ['replace', 'replaced "Billboard 100 2012-01-28", was a smart playlist with 5 tracks', 2, 1]].forEach(function (c) {
+    var M = bbFakeMusic([['Billboard 100 2012-01-28', true, 5]]);
+    var msg = bbApply(M, lib, plan, 5, c[0], 'Atomic ');
+    if (msg.indexOf(c[1]) < 0) bad.push(c[0] + ' warns: ' + msg);
+    if (M.lists.length !== c[2]) bad.push(c[0] + ' leaves ' + M.lists.length + ' playlists, wanted ' + c[2]);
+    if (M.deleted.length !== c[3]) bad.push(c[0] + ' deletes ' + M.deleted.length + ' playlists, wanted ' + c[3]);
+    if (msg.indexOf('VERIFY OK') < 0) bad.push(c[0] + ' verify: ' + msg);
+  });
+  var M2 = bbFakeMusic([['Billboard 100 2012-01-28', true, 5], ['Atomic Billboard 100 2012-01-28', false, 1]]);
+  if (bbApply(M2, lib, plan, 5, 'prefix', 'Atomic ').indexOf('"Atomic Billboard 100 2012-01-28" exists too') < 0) bad.push('a taken prefixed name is skipped');
+}
+
+// Create the playlists (at most limit new ones) and put the atomic tracks in. Never deletes a track.
+// A name that is already taken is handled by mode: skip (default, warn), prefix (new name, warn) or
+// replace (delete that playlist, then make it again). The prefix and the default come from the yaml.
+function bbKind(Music, name) {
+  var p = Music.userPlaylists.whose({ name: name })[0];
+  return (p.smart() ? 'smart' : 'plain') + ' playlist with ' + p.tracks.length + ' tracks';
+}
+
+function bbApply(Music, lib, plan, limit, mode, prefix) {
+  var made = 0, skipped = 0, prefixed = 0, replaced = 0, bad = [], warn = [];
   for (var i = 0; i < plan.lists.length; i++) {
-    var L = plan.lists[i];
-    if (Music.userPlaylists.whose({ name: L.name }).length > 0) { skipped++; continue; }   // idempotent: never touch an existing playlist
+    var L = plan.lists[i], name = L.name;
+    var taken = Music.userPlaylists.whose({ name: name }).length > 0;
+    if (taken && mode === 'skip') { skipped++; warn.push('skipped "' + name + '": ' + bbKind(Music, name)); continue; }
+    if (taken && mode === 'prefix') {
+      var other = prefix + name;
+      if (Music.userPlaylists.whose({ name: other }).length > 0) { skipped++; warn.push('skipped "' + name + '": "' + other + '" exists too'); continue; }
+      warn.push('"' + name + '" is a ' + bbKind(Music, name) + ', made "' + other + '" instead');
+      name = other; prefixed++;
+    }
     if (made >= limit) break;
+    if (taken && mode === 'replace') {
+      warn.push('replaced "' + name + '", was a ' + bbKind(Music, name));
+      Music.delete(Music.userPlaylists.whose({ name: name })[0]); replaced++;
+    }
     // make, not userPlaylists.push(UserPlaylist(...)): Music rejects the push with "Can't convert types" (-1700)
-    var pl = Music.make({ new: 'playlist', withProperties: { name: L.name } });
+    var pl = Music.make({ new: 'playlist', withProperties: { name: name } });
     L.entries.forEach(function (e) { Music.duplicate(lib.tracks.byId(e.atomic.id), { to: pl }); });
     var got = pl.tracks.length;
-    if (got !== L.entries.length) bad.push(L.name + ': ' + got + ' of ' + L.entries.length);
+    if (got !== L.entries.length) bad.push(name + ': ' + got + ' of ' + L.entries.length);
     made++;
   }
-  return 'playlists made ' + made + ', already there ' + skipped + ', left for the next run ' +
-         Math.max(0, plan.lists.length - made - skipped) + (bad.length ? '\nVERIFY FAILED ' + bad.join('; ') : '\nVERIFY OK');
+  return 'playlists made ' + made + ' (' + prefixed + ' with the prefix, ' + replaced + ' replaced), name taken and skipped ' + skipped +
+         ', left for the next run ' + Math.max(0, plan.lists.length - made - skipped) +
+         (warn.length ? '\nWARN ' + warn.join('\nWARN ') : '') +
+         (bad.length ? '\nVERIFY FAILED ' + bad.join('; ') : '\nVERIFY OK');
 }
 
 function run(argv) {
@@ -133,6 +188,8 @@ function run(argv) {
   var msg = scanned.tracks.length + ' tracks scanned; ' + p.lists.length + ' snapshot playlists; ' +
             (p.rows.length - 1) + ' entries: ' + p.original + ' point at an original, ' + p.atomic +
             ' are the atomic copy, ' + p.shared + ' share one in another snapshot (redundant once playlists exist)';
-  if (mode === 'apply') msg += '\n' + bbApply(Music, lib, p, limit);
+  var pc = cfg.playlists || {}, collide = argv[7] || pc.on_collision || 'skip';
+  if (['skip', 'prefix', 'replace'].indexOf(collide) < 0) return 'collision mode must be skip, prefix or replace, got ' + collide;
+  if (mode === 'apply') msg += '\n' + bbApply(Music, lib, p, limit, collide, pc.prefix || 'Atomic ');
   return msg;
 }
