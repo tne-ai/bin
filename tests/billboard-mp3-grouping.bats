@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# billboard-mp3-grouping.bats — billboard-mp3-grouping.py on small fake MP3s (tags and audio bytes only).
+# billboard-mp3-grouping.bats — billboard-mp3-grouping.py on small fake MP3s and a real M4A (tags and audio bytes only).
 # No network (-N) and no Music.app: the lookup and the refresh need the real services.
 
 bats_require_minimum_version 1.5.0
@@ -66,7 +66,7 @@ run_tag() { run env -u MUSIC_ROOT HOME="$T" "$SCRIPT" -N -c "$T/cache.json" "$@"
 	before="$(shasum "$T"/mp3/*/*.mp3 | shasum)"
 	run_tag -L "$T/lib.csv" -o "$T/out.csv" "$T/mp3"
 	[ "$status" -eq 0 ]
-	[[ $output == *"3 MP3 files"* ]]
+	[[ $output == *"3 MP3/M4A files"* ]]
 	[ "$(shasum "$T"/mp3/*/*.mp3 | shasum)" = "$before" ]
 	grep -q 'Call Me Maybe.*Billboard 100 2012,Kiss,LIBRARY,PLAN' "$T/out.csv"
 	grep -q 'Unknown Song.*Billboard 100 2012,,UNKNOWN,PLAN' "$T/out.csv"
@@ -154,4 +154,36 @@ make_real() {
 	[ "$status" -eq 0 ]
 	grep -q 'c.mp3.*UNREADABLE' "$T/out.csv"
 	grep -q 'Call Me Maybe.*PLAN' "$T/out.csv"
+}
+
+# make_m4a FILE: a one-second AAC file whose Album is the chart name
+make_m4a() {
+	mkdir -p "$(dirname "$1")"
+	ffmpeg -loglevel error -f lavfi -i sine=d=1 -c:a aac -metadata title="Uptown Funk" -metadata artist="Mark Ronson" -metadata album="Billboard 100 2015" "$1" </dev/null
+}
+read_m4a() { uv run --with mutagen python -c 'import sys;from mutagen.mp4 import MP4;t=MP4(sys.argv[1]).tags;print(*[str(t[k][0]) if k in t else "-" for k in ("\xa9grp","\xa9alb")],sep="|")' "$1"; }
+
+@test "billboard-mp3-grouping: an M4A file gets Grouping, is checked, and -R puts its old tags back" {
+	command -v ffmpeg >/dev/null || skip "ffmpeg not installed"
+	M="$T/m4a/Billboard 100 2015/01 Uptown Funk.m4a"
+	make_m4a "$M"
+	run_tag -o "$T/dry.csv" "$T/m4a"
+	[[ "$(read_m4a "$M")" == "-|Billboard 100 2015" ]]
+	run_tag -f -b "$T/bak" -o "$T/out.csv" "$T/m4a"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"WRITTEN 1"* ]]
+	[[ "$(read_m4a "$M")" == "Billboard 100 2015|Billboard 100 2015" ]]
+	run_tag -R "$T/bak" "$T/m4a"
+	[[ "$(read_m4a "$M")" == "-|Billboard 100 2015" ]]
+}
+
+@test "billboard-mp3-grouping: chart sizes are a setting, -z adds a number and a size outside the list is skipped" {
+	C="$T/mp3/Other/c.mp3"
+	mkdir -p "$T/sz/Billboard 40 2013-02-03" "$T/sz/Billboard 200 2020"
+	cp "$C" "$T/sz/Billboard 40 2013-02-03/d.mp3"
+	cp "$C" "$T/sz/Billboard 200 2020/e.mp3"
+	run_tag -v -o "$T/s1.csv" "$T/sz"
+	[[ "$output" == *"PLAN 1"* && "$output" == *"SKIP 1"* ]]
+	run_tag -z 40,100,200 -o "$T/s2.csv" "$T/sz"
+	[[ "$output" == *"PLAN 2"* ]]
 }

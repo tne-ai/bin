@@ -9,6 +9,12 @@
 
 ### Added
 
+- `playlists.chart_sizes` is now the one setting for which albums are charts, in both billboard scripts. It replaces
+  `playlists.album_re`, and `year_name` takes `{size}` so a Billboard 40 year never merges into the Billboard 100 one.
+- `billboard-mp3-grouping.py` takes the chart sizes from `playlists.chart_sizes` (default `40,100`, flag `-z`),
+  so "Billboard 40 ..." folders are tagged as well as "Billboard 100 ...". `-a` still takes a full regex.
+- `billboard-mp3-grouping.py` also reads and writes M4A files (the `\xa9grp` and `\xa9alb` atoms), with the
+  same backup, check, rollback and `-R` restore. FLAC and AIFF are not handled: none are on the share.
 - `apple-music-album-judge.sh` decides whether two album names are the same record: the script
   settles the clear cases and a model (`ai_ask_json`, subscription login) the ambiguous ones, with a
   cache and "different" on any doubt. `album-judge-eval.tsv` holds 20 fixture pairs that run against
