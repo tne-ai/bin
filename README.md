@@ -207,6 +207,19 @@ documentation in [`PROMPT.md`](./PROMPT.md) for more details.
 Adds a new user to the local machine, configuring their UID, groups, password,
 and SSH keys.
 
+### `apple-music-album-judge.sh`
+
+Decides whether two album names are the same record, for the dedupe of delisted tracks. A
+"Rumours" and a "Rumours (Deluxe Edition)" are the same; "Rumours Live" and "Tusk" are not. The
+script decides the clear cases itself (same after case, punctuation and a leading "The"; no word
+in common means different) and asks a model only about the rest, through `ai_ask_json` from
+`lib-ai.sh` on the subscription login. Any doubt, error or unreadable answer counts as
+"different", so the dedupe keeps the entry. Answers are cached in `~/.cache/apple-music-album-judge.json`.
+`-i REPORT` judges the delisted rows of a dedupe report and writes a CSV; `-e album-judge-eval.tsv`
+checks the judge against fixture pairs with expected verdicts and exits 1 on a miss; `-n` asks no
+model. It changes nothing in Music. The prompt and model are in `remove-music-duplicates.yaml`
+under `album_judge:`.
+
 ### `apple-music-billboard-playlists.sh`
 
 Goal: one atomic track per song, so a Billboard chart snapshot is a playlist and not a copy of the music. Each snapshot album ("Billboard 100 2012-01-28") is one week of a chart, so a song repeats once per week. This makes one playlist per snapshot, and every entry points at one atomic track per song: the original (same name and artist on a non-snapshot album, not protected, playable, using the rules in `remove-music-duplicates.yaml`), otherwise the best snapshot copy. Dry run by default: the CSV (stdout or `-o file`) lists each entry as ORIGINAL, ATOMIC or SHARED. `-f` backs up the library, then makes at most `-l` new playlists (default 5) and checks that each holds every entry; a failed check exits 1. It never deletes a track and never changes a playlist that already exists, so a rerun continues where the last stopped. `-a` sets the album regex that marks a snapshot. Needs macOS and `yq`.
