@@ -527,7 +527,9 @@ if ! config_mark "$WS_DIR/git/src/.envrc"; then
 	config_add "$WS_DIR/git/src/.envrc" <<-'ENVRC'
 		          cat <<'EOF' | op inject
 
-		              [[ -v AWS_ACCESS_KEY_ID ]] || export AWS_ACCESS_KEY_ID="op://$OP_VAULT_DEVOPS/AWS Access Key/access key id"
+		              # DEPRECATED: static AWS keys. Run `aws sso login` every session (install-aws.sh) then
+		              #   eval "$(aws configure export-credentials --format env)"
+		              # [[ -v AWS_ACCESS_KEY_ID ]] || export AWS_ACCESS_KEY_ID="op://$OP_VAULT_DEVOPS/AWS Access Key/access key id"
 		              # for open-webui and comfyui integration and tne ui
 		              [[ -v COMFYUI_BASE_URL ]] || COMFYUI_BASE_URL="https://localhost:8188"
 		              [[ -v GOOGLE_DRIVE_API_KEY ]] || export "GOOGLE_DRIVE_API_KEY"="op://$OP_VAULT_DEVOPS/Google Drive and Picker API Key Dev/api key"

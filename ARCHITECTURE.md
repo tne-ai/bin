@@ -137,3 +137,17 @@ setup and is downstream of tne-plugins (`r-cio-install90-dep-layers`). `install-
 `install-claude-dev-permissions.sh` only at install tier `max`; that script calls the plugin's
 `cai-settings-ensure.py` in append mode, so it adds rules and never removes or changes the user's own.
 Decision record: `plans/2026-12-29-layered-permissions.md` in tne-plugins.
+
+## install-aws.sh: VPN and SSO
+
+On a Mac the script runs these steps in order:
+
+1. Install the `aws-vpn-client` cask. It runs before the CLI `package_install`, which exits the script on success.
+2. Import the VPN profile. `op document get` reads the `.ovpn` from the DevOps vault, then `jq` adds a profile to
+   `~/.config/AWSVPNClient/ConnectionProfiles`. The endpoint id and region come from the `remote` line, and
+   `auth-federate` selects SAML (`FederatedAuthType` 1). A profile with the same name is never added twice.
+3. Connect, when `VPN_CONNECT` is true (a terminal, or `-c`). If the default browser is not Brave it is switched
+   with `defaultbrowser` and restored as soon as you press Enter. A trap restores it on any exit.
+4. Run `aws sso login`, then `aws configure export-credentials --format env`. This uses your normal browser.
+
+Names (`VPN_HOSTER`, `VPN_ORG`, `VPN_PROFILE`, `VPN_OVPN_ITEM`) live in `src/.envrc`, with defaults in the script.
