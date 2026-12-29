@@ -3,6 +3,41 @@
 How the larger scripts in `bin` are put together. The script list is in
 [README.md](README.md).
 
+## Talking to Music.app
+
+The Apple Music scripts drive the Music app on this Mac through its scripting interface (Apple events).
+This is the only route to the local library: its files, its playlists and deleting a track. Apple's
+MusicKit and Apple Music API cover the streaming catalog and the cloud library only, and need a separate
+sign-up.
+
+| Way in                              | Status here                                                                                                                              |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **JXA** (JavaScript for Automation) | Used. Part of macOS (the Open Scripting Architecture, since OS X 10.10), run by `osascript -l JavaScript`. Nothing to install.           |
+| AppleScript                         | The same interface in the original language. Most online examples are in it, such as `make new playlist`. Verbose and slow in big loops. |
+| Swift or Objective-C                | Through ScriptingBridge. Typed and fast, but it needs compiling.                                                                         |
+| Python                              | `py-applescript` (`appscript` is unmaintained). Good for logic and tests; one more dependency.                                           |
+| Shortcuts app                       | Fine for simple jobs, not for 35,000-track logic.                                                                                        |
+| Reading the library file            | The XML export or the `.musiclibrary` package. Read-only and the format is undocumented.                                                 |
+
+Why JXA: it is already on every Mac, and the dedupe logic stays in one testable file next to the YAML rules.
+If it keeps causing trouble, the alternative is the rules and the album matching in Python and a thin
+JXA or AppleScript layer for the Music calls only.
+
+The decision and the alternatives are in `plans/2026-12-28-music-scripting-interface.md`.
+
+JXA is not plain JavaScript. Findings from live runs:
+
+- **Make things with `make`.** `Music.userPlaylists.push(Music.UserPlaylist({...}))` fails with
+  `Can't convert types` (-1700). Use `Music.make({new: 'playlist', withProperties: {name: ...}})`. Found on
+  2026-12-28 in the first live Billboard run; the stubbed tests could not see it.
+- **`byId` takes the track's `id()`, not `databaseID()`.** The wrong one gives `Can't get object`.
+  `Music.duplicate(lib.tracks.byId(id), {to: playlist})` adds a track to a playlist.
+- **Stubs prove the wrapper, not Music.** The bats tests replace `osascript`, so they check the shell and
+  the JXA selftest checks the logic. Neither exercises a Music call. Try a new Music call on a throwaway
+  object, delete it, and pin the working call in a test.
+- **Read in bulk.** One property read for all tracks is much faster than a call per track.
+- **A script never runs with stdin attached.** Pass `</dev/null`.
+
 ## remove-music-duplicates.sh
 
 Removes duplicate tracks from Apple Music on macOS. Policy is data
