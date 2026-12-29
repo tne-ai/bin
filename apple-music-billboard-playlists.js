@@ -1,0 +1,138 @@
+// apple-music-billboard-playlists.js — turn Billboard chart-snapshot albums into playlists in Music.app.
+//
+// Driven by apple-music-billboard-playlists.sh. Run directly:
+//   osascript -l JavaScript apple-music-billboard-playlists.js report   rules.json out.csv [limit] [albumRegex] [scriptDir]
+//   osascript -l JavaScript apple-music-billboard-playlists.js apply    rules.json out.csv [limit] [albumRegex] [scriptDir]
+//   osascript -l JavaScript apple-music-billboard-playlists.js selftest rules.json "" "" "" scriptDir   # no Music.app needed
+//
+// A snapshot album ("Billboard 100 2012-01-28") is one week of a chart, so the same song sits on
+// many of them. Each snapshot becomes a playlist of the same name. A playlist entry points at ONE
+// atomic track per song: the original (same name and artist, on a non-snapshot album, not protected,
+// playable), else the best snapshot copy, which then stays as that song's atomic track.
+// The rules table and helpers (classify, eligible, scan) are the ones remove-music-duplicates.js
+// uses, loaded from that file so there is one definition of "protected" and "playable".
+// This script never deletes a track. Removing the snapshot copies that become redundant is a
+// separate, later step (see the CSV action column: SHARED rows).
+
+ObjC.import('Foundation');
+
+// Load the helpers from remove-music-duplicates.js, renaming its run() so it does not replace ours.
+function loadMusicHelpers(dir) {
+  var s = $.NSString.stringWithContentsOfFileEncodingError(dir + '/remove-music-duplicates.js', $.NSUTF8StringEncoding, null);
+  if (!s) throw new Error('cannot read ' + dir + '/remove-music-duplicates.js');
+  (0, eval)(ObjC.unwrap(s).replace(/\nfunction run\(argv\)/, '\nfunction musicDuplicatesRun(argv)'));
+}
+
+// better first: lowest rank, then highest bit rate, then oldest id
+function bbBetter(a, b) {
+  return (a._c.rank - b._c.rank) || ((b.bitRate || 0) - (a.bitRate || 0)) || (a.id - b.id);
+}
+
+function bbKey(t) { return norm(t.name) + '|' + norm(t.artist); }
+
+// Plan the playlists. tracks carry _c (classify), local and ext (from scan); pos maps id to
+// [disc, track] so entries keep album order.
+function bbPlan(tracks, cfg, albumRe, pos) {
+  var originals = {}, snaps = {}, albums = {};
+  tracks.forEach(function (t) {
+    t._c = t._c || classify(t, cfg);
+    if (albumRe.test(String(t.album || ''))) {
+      (snaps[bbKey(t)] = snaps[bbKey(t)] || []).push(t);
+      (albums[t.album] = albums[t.album] || []).push(t);
+    } else if (!t._c.protect && eligible(t, cfg)) {
+      (originals[bbKey(t)] = originals[bbKey(t)] || []).push(t);
+    }
+  });
+  var atomic = {};   // song key -> the track every playlist entry for that song points at
+  Object.keys(snaps).forEach(function (k) {
+    var o = (originals[k] || []).slice().sort(bbBetter)[0];
+    var usable = snaps[k].filter(function (t) { return eligible(t, cfg); });
+    var best = (usable.length ? usable : snaps[k]).slice().sort(bbBetter)[0];
+    atomic[k] = o ? { track: o, source: 'ORIGINAL' } : { track: best, source: 'ATOMIC' };
+  });
+  var rows = [['playlist', 'position', 'name', 'artist', 'snapshot_id', 'action', 'atomic_id', 'atomic_album']];
+  var lists = Object.keys(albums).sort().map(function (name) {
+    var ts = albums[name].slice().sort(function (a, b) {
+      var pa = pos[a.id] || [0, 0], pb = pos[b.id] || [0, 0];
+      return (pa[0] - pb[0]) || (pa[1] - pb[1]) || (a.id - b.id);
+    });
+    var entries = ts.map(function (t, i) {
+      var a = atomic[bbKey(t)], action = a.source;
+      if (action === 'ATOMIC' && a.track.id !== t.id) action = 'SHARED';   // another snapshot holds the atomic copy
+      rows.push([name, i + 1, t.name, t.artist, t.id, action, a.track.id, a.track.album]);
+      return { snapshot: t, atomic: a.track, action: action };
+    });
+    return { name: name, entries: entries };
+  });
+  var count = function (x) { return rows.filter(function (r) { return r[5] === x; }).length; };
+  return { rows: rows, lists: lists, original: count('ORIGINAL'), atomic: count('ATOMIC'), shared: count('SHARED') };
+}
+
+function bbSelftest(cfg) {
+  function T(id, name, album, kind, cloud, o) {
+    return Object.assign({ id: id, name: name, artist: 'A', album: album, kind: kind, cloud: cloud,
+                           enabled: true, local: true, ext: 'mp3', bitRate: 256, duration: 200 }, o || {});
+  }
+  var tracks = [
+    T(1, 'Radioactive', 'Billboard 100 2012-01-28', 'MPEG audio file', 'unknown'),
+    T(2, 'Radioactive', 'Billboard 100 2012-02-25', 'MPEG audio file', 'unknown', { bitRate: 320 }),
+    T(3, 'Radioactive', 'Night Visions', 'MPEG audio file', 'unknown'),
+    T(4, 'Ho Hey', 'Billboard 100 2012-01-28', 'MPEG audio file', 'unknown'),
+    T(5, 'Ho Hey', 'Billboard 100 2012-02-25', 'MPEG audio file', 'unknown', { bitRate: 320 }),
+    T(6, 'Some Nights', 'Billboard 100 2012-01-28', 'Apple Music AAC audio file', 'subscription', { local: false })
+  ];
+  var p = bbPlan(tracks, cfg, /^billboard/i, {});
+  var act = function (id) { return p.rows.filter(function (r) { return r[4] === id; }).map(function (r) { return r[5] + ':' + r[6]; }).join(','); };
+  var bad = [];
+  if (act(1) !== 'ORIGINAL:3' || act(2) !== 'ORIGINAL:3') bad.push('original is the atomic track: ' + act(1) + ' ' + act(2));
+  if (act(5) !== 'ATOMIC:5') bad.push('best snapshot copy is atomic: ' + act(5));
+  if (act(4) !== 'SHARED:5') bad.push('other snapshot shares it: ' + act(4));
+  if (act(6) !== 'ATOMIC:6') bad.push('protected lone song stays: ' + act(6));
+  if (p.lists.length !== 2) bad.push('two playlists, got ' + p.lists.length);
+  if (p.rows.some(function (r) { return r[4] === 3; })) bad.push('an original is never a snapshot row');
+  return bad.length ? 'SELFTEST FAILED\n' + bad.join('\n') : 'selftest ok';
+}
+
+// Create the playlists (at most limit new ones) and put the atomic tracks in. Never deletes.
+function bbApply(Music, lib, plan, limit) {
+  var made = 0, skipped = 0, bad = [];
+  for (var i = 0; i < plan.lists.length; i++) {
+    var L = plan.lists[i];
+    if (Music.userPlaylists.whose({ name: L.name }).length > 0) { skipped++; continue; }   // idempotent: never touch an existing playlist
+    if (made >= limit) break;
+    var pl = Music.UserPlaylist({ name: L.name });
+    Music.userPlaylists.push(pl);
+    L.entries.forEach(function (e) { Music.duplicate(lib.tracks.byId(e.atomic.id), { to: pl }); });
+    var got = pl.tracks.length;
+    if (got !== L.entries.length) bad.push(L.name + ': ' + got + ' of ' + L.entries.length);
+    made++;
+  }
+  return 'playlists made ' + made + ', already there ' + skipped + ', left for the next run ' +
+         Math.max(0, plan.lists.length - made - skipped) + (bad.length ? '\nVERIFY FAILED ' + bad.join('; ') : '\nVERIFY OK');
+}
+
+function run(argv) {
+  var mode = argv[0] || 'report';
+  if (['report', 'apply', 'selftest'].indexOf(mode) < 0) return 'mode must be report, apply or selftest';
+  loadMusicHelpers(argv[5] || '.');
+  var cfg = loadConfig(argv[1]);
+  if (mode === 'selftest') return bbSelftest(cfg);
+  var out = argv[2];
+  if (!out) return 'report path required';
+  var limit = parseInt(argv[3] || '5', 10);
+  var albumRe = new RegExp(argv[4] || '^billboard', 'i');
+
+  var Music = Application('Music');
+  var lib = Music.libraryPlaylists.at(0);
+  var scanned = scan(lib, cfg, '', '');
+  var tr = lib.tracks, ids = tr.id(), discs = tr.discNumber(), nums = tr.trackNumber(), pos = {};
+  ids.forEach(function (id, i) { pos[id] = [discs[i] || 0, nums[i] || 0]; });
+  var p = bbPlan(scanned.tracks, cfg, albumRe, pos);
+  $(p.rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n') + '\n')
+    .writeToFileAtomicallyEncodingError(out, true, $.NSUTF8StringEncoding, null);
+  var msg = scanned.tracks.length + ' tracks scanned; ' + p.lists.length + ' snapshot playlists; ' +
+            (p.rows.length - 1) + ' entries: ' + p.original + ' point at an original, ' + p.atomic +
+            ' are the atomic copy, ' + p.shared + ' share one in another snapshot (redundant once playlists exist)';
+  if (mode === 'apply') msg += '\n' + bbApply(Music, lib, p, limit);
+  return msg;
+}
