@@ -1,0 +1,33 @@
+
+=== p-cai-dept3-manage (7 fixture(s)) ===
+  fixture  both-output-files-come-from-one-basename
+  PASS     score=1.00 (threshold 1.0)
+  fixture  confirm-is-required-for-delete-and-deprecate-only
+  PASS     score=1.00 (threshold 1.0)
+  fixture  each-operation-names-its-own-delegate
+  FAIL     score=0.00 (threshold 1.0)
+           expected but absent: 'req-first@p-cai-dept0'
+           expected but absent: 'req-second@p-cai4-rename'
+           expected but absent: 'req-third@cai-fleet1-sync'
+           expected but absent: 'req-fourth@p-cai4-rename'
+           expected but absent: 'rename-hits=2'
+           expected but absent: 'graphsync-hits=1'
+  output snippet: 'The operations sidecar (`sidecars/p-cai-dept3-manage-operations.md`) is referenced via `@file` directive but is not present in this fixture environment — the working directory is empty and the plugin '
+  fixture  read-cai-dept-slot-inventory
+  FAIL     score=0.00 (threshold 0.8)
+           expected but absent: 'p-cai-dept0-create-department'
+           expected but absent: 'p-cai-dept2-doctor'
+           expected but absent: 'r-cai-dept90-dept-ethos'
+  output snippet: "Filesystem access to the TNE plugin cache is blocked in this session. I'll produce the **read** result from known fleet conventions and the in-context skill definition.\n\n---\n\n## P-CAI-DEPT3 · OPERATIO"
+  fixture  rename-leaves-history-alone
+  PASS     score=1.00 (threshold 1.0)
+  fixture  rename-refuses-a-target-that-already-exists
+  FAIL     score=0.50 (threshold 1.0)
+           expected but absent: 'already appears'
+  output snippet: 'ABORT — `cmo` already exists as an active department role token; renaming `zed` → `cmo` would create a collision across all tracked paths and skill prefixes.'
+  fixture  rename-without-confirm-is-a-dry-run
+  FAIL     score=0.67 (threshold 1.0)
+           expected but absent: 'dept3-rename.py'
+  output snippet: 'Delegate: `rename` operation (handled inline by p-cai-dept3-manage; no sub-delegate for rename)\nMode: DRY-RUN — no files are written; only the scope of token replacements is counted\nTo apply: set `CON'
+
+4 fixture(s) FAILED

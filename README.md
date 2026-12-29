@@ -187,6 +187,7 @@ once in your `.envrc` (for example `~/ws/git/src/.envrc`):
 | `OP_ACCOUNT`                                      | `install-ai-data.sh`                                         | 1Password account                                              |
 | `OP_API_ACCOUNT_EMAIL`, `OP_EXTRA_ACCOUNT_EMAILS` | `install-1password.sh`                                       | accounts to register                                           |
 | `CLAUDE_TOKEN_ACCOUNTS`, `CLAUDE_TOKEN_ACCOUNT`   | `install-ai-auth.sh`, `start-litellm.sh`                     | Claude token account list and the one `start-litellm.sh` reads |
+| `CLAUDE_ACTIONS_REPOS`, `CLAUDE_ACTIONS_ACCOUNT`  | `install-ai-auth.sh`                                         | repos and account for `-p claude-actions` (Actions secret)     |
 | `EMAIL`, `PASSWORD`, `MAIL_TO`                    | `install-ssmtp.sh`, `install-mail.sh`                        | mail account, app password (from 1Password), test recipient    |
 | `GIT_EMAIL`, `ORG_DOMAIN`                         | `install-git-tools.sh`, `secrets-keygen.sh`, `system-run.sh` | git identity and key domain                                    |
 | `DEAD_LETTER_OFFICE`, `ARCHIVIST`                 | `delete-google-user.sh`                                      | Google Workspace hand-off accounts                             |
@@ -224,11 +225,38 @@ under `album_judge:`.
 
 Goal: one atomic track per song, so a Billboard chart snapshot is a playlist and not a copy of the music. Each snapshot album ("Billboard 100 2012-01-28") is one week of a chart, so a song repeats once per week. This makes one playlist per snapshot, and every entry points at one atomic track per song: the original (same name and artist on a non-snapshot album, not protected, playable, using the rules in `remove-music-duplicates.yaml`), otherwise the best snapshot copy. Dry run by default: the CSV (stdout or `-o file`) lists each entry as ORIGINAL, ATOMIC or SHARED. `-f` backs up the library, then makes at most `-l` new playlists (default 5) and checks that each holds every entry; a failed check exits 1. It never deletes a track and never changes a playlist that already exists, so a rerun continues where the last stopped. `-a` sets the album regex that marks a snapshot. Needs macOS and `yq`.
 
-Snapshots are grouped by the year in the album name: "Billboard 100 2015-04-03" and every other 2015 album make one composite "Billboard 100 2015", with each song in it once. `playlists.group_by: album` in `remove-music-duplicates.yaml` goes back to one playlist per album, and `year_name` and `year_re` set the name and the year pattern. Tags cut long album names and lose the date ("Billboard Hot 100 Singles Char"), so an album with no year in its name takes its tracks' year tag (`year_from_tag`). `album_re` (default `^billboard.*100`) says which albums are snapshots.
+Snapshots are grouped by the year in the album name: "Billboard 100 2015-04-03" and every other 2015 album make one composite "Billboard 100 2015", with each song in it once; a "Billboard 40" album makes its own "Billboard 40 2015" (`year_name` holds `{size}`). `playlists.group_by: album` in `remove-music-duplicates.yaml` goes back to one playlist per album, and `year_name` and `year_re` set the name and the year pattern. Tags cut long album names and lose the date ("Billboard Hot 100 Singles Char"), so an album with no year in its name takes its tracks' year tag (`year_from_tag`). `album_re` (default `^billboard.*100`) says which albums are snapshots.
 
-A track can also join a chart through its Grouping tag instead of its album, so it keeps its real album: Grouping `Billboard Hot 100 2023` on a track of the album "SOS" puts it in "Billboard 100 2023", and that track is then its own original. The same `album_re` is matched against Grouping, the year comes from it the same way, and `playlists.grouping_tag: false` turns it off. Grouping is the ID3v2 `TIT1` frame ("Content group description") in an MP3 and the `©grp` atom in an M4A; ID3v1 and APE have no such field, and Kid3 shows it only on the Tag 2 panel once the frame exists (Add frame, Content group description). The script reads Grouping from the Music library, and Music does not reliably pick up tag edits made to a file already imported: fix the file, then re-import it.
+A track can also join a chart through its Grouping tag instead of its album, so it keeps its real album: Grouping `Billboard Hot 100 2023` on a track of the album "SOS" puts it in "Billboard 100 2023", and that track is then its own original. The same chart pattern, built from `playlists.chart_sizes` ("40,100" by default, any numbers), is matched against Grouping, the year comes from it the same way, and `playlists.grouping_tag: false` turns it off. Grouping is the ID3v2 `TIT1` frame ("Content group description") in an MP3 and the `©grp` atom in an M4A; ID3v1 and APE have no such field, and Kid3 shows it only on the Tag 2 panel once the frame exists (Add frame, Content group description). The script reads Grouping from the Music library, and Music does not reliably pick up tag edits made to a file already imported: fix the file, then re-import it.
 
 When a playlist of the same name already exists (for example a smart playlist), the default is to leave it alone and warn, saying whether it is smart or plain and how many tracks it holds. `-c prefix` makes a new playlist named with the prefix instead, and `-c replace` deletes the existing playlist and makes it again. The default mode and the prefix are in `remove-music-duplicates.yaml` under `playlists:` (`on_collision: skip`, `prefix: "Atomic "`).
+
+### `billboard-mp3-grouping.py`
+
+Goal: keep the chart name and the real album of a Billboard MP3 in separate tags, so a chart snapshot
+file ("Billboard 100 2012") no longer hides the album the song came from. It puts the chart name in
+Grouping (ID3v2 `GRP1`, the frame Music and iTunes read) and writes the real album into Album. The real
+album comes from the `ORIGINAL` rows of the `apple-music-billboard-playlists.sh` CSV (`-L`), then from
+the public iTunes Search API (only title and artist are sent; `-N` turns that off), else the file is
+reported `UNKNOWN` and keeps its Album. A file in a chart folder whose Album is already the real one
+(source `FOLDER`) only gets its Grouping. The Grouping text is the setting `playlists.grouping` in
+`remove-music-duplicates.yaml` (default `{folder}`, the folder name) and `-g TEXT` overrides it for one
+run; `{folder}` and `{album}` are filled in. Results are cached in `~/.cache/billboard-mp3-grouping.json`.
+
+It is one `uv run --script` file that you can run again and again: a finished file is reported `DONE`.
+It scans `$MUSIC_ROOT` (default `~/Music`; the umbrella repo's `.envrc` sets it for the NAS, so no machine path lives in `bin`) or the folder you pass and mounts `$MUSIC_SHARE` when that folder is missing. Use the folder's exact spelling, `/Volumes/Personal/Personal/music/mp3/Billboard` (capital B): the
+share ignores case only some of the time (see `ARCHITECTURE.md`).
+The default is a dry run that prints a CSV (`file,title,artist,album,grouping_new,album_new,source,status`).
+`-f` writes, at most `-l` files per run (default 20), after saving each file's old ID3v2 and ID3v1 blocks
+under `-b` (default a new `~/Music/billboard-tag-backup-*` folder); a file that fails its read-back check
+is rolled back. `-R DIR` puts a backup folder back. Point it at Music's own media folder to fix the copies
+Music holds, and add `-m`: it backs up the library, then has Music re-read the changed files
+(`apple-music-refresh-tracks.js`), since Music does not notice tag edits made outside it. No file or
+library entry is ever deleted.
+
+The ID3v1 tag is kept byte for byte (older players read only it), `TIT1` is never touched (these rips
+store a ripper stamp there), and the existing ID3v2 version (2.3 or 2.4) is kept. See
+`plans/2026-12-28-billboard-mp3-grouping.md`.
 
 ### `change-string.sh`
 
@@ -323,10 +351,6 @@ Aggregates user public keys to grant access to agent accounts.
 ### `delete-google-user.sh`
 
 Deletes a Google Workspace user and archives their data.
-
-### `dependabot-merge.sh`
-
-Merges open Dependabot PRs by semver policy (`-p patch|minor`, majors never). Serial `update-branch` then squash auto-merge; dry run by default, `-f` applies. No admin, bypass or force-push.
 
 ### `disk-info.sh`
 
@@ -480,6 +504,10 @@ The old names, including all symlink aliases, were removed with no shims.
 | `git-submodule-pre-commit.sh`                             | `git-submodule.sh hooks`   |
 | `git-submodule-fork-init.sh`, `-upstream-install.sh`      | `git-submodule.sh add`     |
 | `git-submodule-rm.sh`                                     | `git-submodule.sh rm`      |
+
+### `github-sweep.sh`
+
+Sweeps GitHub repos. `-o branches` deletes branches whose commits are kept by a merged or closed PR and reports stale ones; `-P 'author regex'` gives each no-PR branch by that author a PR (draft when it adds files the default branch lacks, else opened and closed as superseded); `-o prs` closes Dependabot PRs older than `-p` days and merges the rest by semver policy (`-m patch|minor`, majors never). Dry run by default, `-f` applies. No admin, bypass or force-push.
 
 ### `hashdeep-audit.sh`
 

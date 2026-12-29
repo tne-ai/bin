@@ -1,0 +1,125 @@
+From 1c17c3fa5e7736bb643cbb2432bcac0ce0868120 Mon Sep 17 00:00:00 2001
+From: Rich Tong <1782087+richtong@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 10:20:17 -0800
+Subject: [PATCH] docs(imessage): research imsg and design the host install
+
+Compare iMessage integration options and record how the imsg CLI
+reads, watches and sends. Propose an imsg adapter behind the
+s-msg-imessage port and an r-cio-install96 rule for the host install.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+---
+ .../imessage-install-design-20261226.md       | 48 +++++++++++++++++++
+ .../imessage-integration-research-20261226.md | 46 ++++++++++++++++++
+ 2 files changed, 94 insertions(+)
+ create mode 100644 TNE-CONTEXT/imessage-install-design-20261226.md
+ create mode 100644 TNE-CONTEXT/imessage-integration-research-20261226.md
+
+diff --git a/TNE-CONTEXT/imessage-install-design-20261226.md b/TNE-CONTEXT/imessage-install-design-20261226.md
+new file mode 100644
+index 0000000..ed03151
+--- /dev/null
++++ b/TNE-CONTEXT/imessage-install-design-20261226.md
+@@ -0,0 +1,48 @@
++# Design: standard iMessage host service (imsg) and its r- rule, 2026-12-26
++
++## Goal
++
++Make iMessage read, watch and send work on a fleet Mac with one standard, repeatable install, and no server,
++password or SIP change. Research: imessage-integration-research-20261226.md.
++
++## Decision (proposed, needs approval)
++
++1. New adapter skill `s-msg-imessage-imsg` behind the existing port `s-msg-imessage` (ports/adapters: port named by
++   intent, adapter by the system it adapts). Capabilities: msg.send, msg.read, msg.watch (new).
++2. Port order becomes: msg.send [imsg, applescript, bluebubbles]; msg.read [imsg, bluebubbles];
++   msg.watch [imsg]. `default: imsg`. BlueBubbles stays as an optional adapter (needs a server and password; only
++   worth it for tapbacks/typing or a Mac we cannot sign in to locally).
++3. New rule `r-cio-install96-imsg-host-service` (R2, cio). Numbering: install90-95 are taken, 96 is free.
++   Why a rule and not a script: it governs how any host installs, grants and runs the service, and every
++   future Mac host must follow it. Install steps live in a script it points to (r-cai-arch167, r-cio-install92).
++
++## Install design (what the rule says)
++
++| Step            | Rule                                                                                                                                                                                     | Source of the rule                                 |
++| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
++| Install         | `brew install steipete/tap/imsg`; pin a version in `.tool-versions`/brew bundle; no download link                                                                                        | r-cio99-install-source-priority                    |
++| Host            | a Mac, macOS 14+, signed in to iMessage, kept awake; one named host in the host registry                                                                                                 | r-cio-host-mac90-ethos                             |
++| Permissions     | Full Disk Access (read chat.db) and Automation > Messages (send), granted to the parent process that launches imsg; Contacts optional                                                    | imsg docs/permissions                              |
++| Run mode        | foreground child of the signed-in session (`imsg rpc` over stdio under the engine worker), not a no-TTY LaunchAgent; TCC grants attach to the parent process and silently fail otherwise | r-cio-install94 (same failure class)               |
++| Secrets         | none. imsg has no password or token. The port holds no auth. Nothing goes in 1Password for it                                                                                            | r-cio-install95                                    |
++| SIP             | stays on. The advanced IMCore helper path is forbidden; only read, watch, send, react                                                                                                    | r-cai-arch112 security tier                        |
++| Send safety     | never auto-retry a send. Treat -32001 as "may have delivered" and use client dedup; retry only when `retry_safe` is true                                                                 | imsg rpc docs                                      |
++| Watch state     | store the highest processed rowid per host; discard it if chat.db is replaced                                                                                                            | imsg watch docs                                    |
++| Verify (doctor) | `imsg --version`; `imsg chats --limit 1 --json` (proves FDA); a dry `imsg rpc` initialize and status; Automation checked by a no-op AppleScript probe, never by sending a real message   | p-cio-host-mac2-doctor                             |
++| Fail loud       | missing FDA or Automation returns a typed error naming the gate (`-32002`), never an empty list                                                                                          | s-msg-imessage: read must fail, not return nothing |
++
++## Files to create or change in tne-plugins (one PR each concern, via p-cto-dev2-edit-and-pr PLUGIN_MODE=yes)
++
++- NEW `plugins/tne/skills/r-cio-install96-imsg-host-service/SKILL.md` (+ fixtures for the leaf test ratchet)
++- NEW `plugins/tne/skills/s-msg-imessage-imsg/SKILL.md` (adapter: endpoints = imsg rpc methods; auth none)
++- EDIT `s-msg-imessage/SKILL.md` (adapters, default, order, msg.watch)
++- NEW script `plugins/tne/scripts/cio-install-imsg.sh` (idempotent: brew, version check, permission probe; flags -h -d -v -n -f)
++- EDIT host doctor `p-cio-host-mac2-doctor` to add the Verify row
++- bin repo: add imsg to the Mac brew list in install-tne.sh / install-ai.sh (r-bin-config-sync) in a separate bin PR
++
++## Open questions
++
++- Which Mac is the iMessage host, and is it always on and signed in?
++- Does imsg run correctly on macOS 26 (Tahoe) here? Verify on the real host before making it the default.
++- Is `msg.watch` a new capability in the port schema, or modelled as a stream on msg.read?
++- Rotate the old BlueBubbles fixture password if it was ever real (separate, pending your answer).
+diff --git a/TNE-CONTEXT/imessage-integration-research-20261226.md b/TNE-CONTEXT/imessage-integration-research-20261226.md
+new file mode 100644
+index 0000000..909c966
+--- /dev/null
++++ b/TNE-CONTEXT/imessage-integration-research-20261226.md
+@@ -0,0 +1,46 @@
++# iMessage integration options (p-cko1 -> p-cko5, standard, 2026-12-26)
++
++Local check: BlueBubbles not installed on this Mac (no app, cask, process, port 1234).
++Caveat: official docs.bluebubbles.app not retrieved; SIP claim for BlueBubbles only from imessage-rs README (third-party reimplementation).
++
++| Option                             | Needs signed-in Mac                  | Send/recv                                                                          | Notes                                                               |
++| ---------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
++| BlueBubbles Server                 | Yes, always on                       | REST + webhooks; tapback/typing need Private API (injected by server since v1.8.0) | password-auth REST; SIP possibly off for Private API (unconfirmed)  |
++| AppleScript Messages.app           | Yes                                  | send only; Automation permission                                                   | no private APIs                                                     |
++| chat.db read                       | Yes                                  | read only; Full Disk Access; WAL lag                                               | pair with AppleScript send                                          |
++| imsg CLIs (openclaw/steipete imsg) | Yes (macOS 14+)                      | read/watch/send, JSON-RPC for agents                                               | Tahoe blocks direct IMCore; normal send ok; imsg-plus adds tapbacks |
++| gnufood/imsg (Bluetooth MAP)       | No Mac, paired iPhone                | read/send                                                                          | status unconfirmed                                                  |
++| Apple Messages for Business        | No                                   | two-way, iOS only                                                                  | Apple registration + approved provider; not for bulk                |
++| Twilio SMS/RCS                     | No                                   | SMS/RCS, not iMessage                                                              | RCS needs verified sender; AMB on Twilio is private beta            |
++| mautrix-imessage / Beeper          | Yes (Mac, SIP-off mode unmaintained) | bridge to Matrix                                                                   | self-host with bbctl                                                |
++
++Sources: hermes-agent.nousresearch.com/docs/user-guide/messaging/bluebubbles ; github.com/BlueBubblesApp/bluebubbles-server/releases/tag/v1.8.0 ;
++docs.rs/crate/imessage-rs/0.1.0/source/README.md ; github.com/openclaw/imsg ; github.com/steipete/imsg ; github.com/eiiot/imsg-plus ;
++docs.mau.fi/bridges/go/imessage/ ; twilio.com/en-us/messaging/channels/apple-messages-for-business ; twilio.com/en-us/blog/insights/rcs-vs-imessage ;
++fatbobman.com/en/posts/deep-dive-into-imessage/
++
++## How the imsg CLI works (openclaw/imsg, MIT, Swift, macOS 14+)
++
++Install: `brew install steipete/tap/imsg`. Signed builds on GitHub Releases. Linux build is read-only on a copied chat.db.
++
++- Receive: opens `~/Library/Messages/chat.db` read-only (needs Full Disk Access for the terminal/parent process).
++  `imsg watch` follows db + WAL filesystem events, polls as fallback. Each new message emitted once; edits and
++  unsends are separate events (`type: edited|unsent`). Resume with `--since-rowid` (exclusive). Cursors are per
++  chat.db generation. Bounded queue of 256 per stream.
++- Send: `imsg send` uses Messages.app AppleScript in a bounded `/usr/bin/osascript` child (killable). Needs
++  Automation > Messages. `--to` takes E.164, iMessage email or contact name (Contacts permission). Reuses an
++  existing direct-chat GUID when found. A send error has an uncertain outcome and is never retried. SMS needs
++  Text Message Forwarding; cannot pick one of several numbers on one Apple ID.
++- Agent API: `imsg rpc` is JSON-RPC 2.0 over stdio, no port/daemon. Fail-closed: unknown keys and wrong types
++  rejected. `-32001` = may have completed or in flight, `-32004` = mutation lane blocked, `-32002` = db
++  unavailable (retryable); error `data` carries `retry_safe`.
++- Advanced (read receipts, typing, rich sends, edits, polls) uses an injected helper and needs SIP disabled; may be
++  blocked on current macOS. Basic read/watch/send/react do not.
++- Forks: eiiot/imsg-plus (tapbacks, typing), digimata/imsg (read-only, GPL-3.0), gnufood/imsg (Bluetooth MAP, no Mac).
++  Sources: github.com/openclaw/imsg README and docs/{rpc,send,watch}.md (read 2026-12-26).
++
++## Fleet fit
++
++`s-msg-imessage` port today: default `bluebubbles`; `msg.send` order [bluebubbles, applescript]; `msg.read`
++[bluebubbles] only (applescript cannot read). BlueBubbles is not installed on this Mac, so today read has no
++working adapter here. An `imsg` adapter gives read, watch and send with no server and no password.
+--
+2.98.0

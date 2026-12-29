@@ -191,3 +191,91 @@ Focus: `bin` repo cleanup: shorter AGENTS.md, Veracrypt deprecation, hand-transl
 Completed: PRs #303, #304, #305 merged; remote zsh branch deleted; main synced; umb `ea78ac1` pushed.
 Blockers: none.
 Next steps: README translation step in doc generation (deferred until p-cpo and p-cto are fixed in another agent).
+
+## Current Session (2026-12-14)
+
+<!-- session: oo-class-model:22f2b63b -->
+
+**Focus:** Fleet OO model (factory → department → abstract → concrete → instance) for a darktable department; constructors optional.
+
+**Completed:**
+
+- Research cached in TNE-DATA: software-engineering/class-vs-factory-vs-instance-in-c-and-rust/overview
+- Recommendation: Python/Smalltalk runtime-class model, optional slot 0, ABC-style abstractness
+- Python demo written and run: scratchpad/fleet_oo_demo.py (abstract refusal, runtime class via slot 0, concrete without slot 0)
+
+**Open:** constructor-optional edits to r-cai-fleet111 and p-cai-dept0 (need tne-plugins checkout path); verify hierarchy vs d-cai-ood1-object-classes; final slug p-cio-photo-darktable.
+
+## Current focus (2026-12-26)
+
+- s- work is blocked (tasks 16, 48, 49, 50) until another agent finishes the s- naming analysis. PR 6701 is open and unmerged.
+- Working the easy tasks meanwhile: 38 (context update, done here), 53 (worktree tidy), 61 (fixture runner sidecars).
+
+<!-- delta merge @ 2026-12-29 15:45 UTC -->
+
+- _(commitment | 2026-12-29)_ **Left non-owned branches and worktrees untouched**
+  Assistant scoped actions to its own branches and proposed next steps for the user to approve before any destructive change.
+- _(overconfidence | 2026-12-29)_ **Claimed to have verified local main with no shown check**
+  Assistant asserted local main matches origin/main at a specific commit without showing a command or output that confirms it.
+- _(commitment | 2026-12-29)_ **Leave branches as-is, archive originals, no further changes**
+  Assistant agreed not to touch the two re-created branches again and kept the originals archived.
+- _(commitment | 2026-12-29)_ **Restore-before-acting confirmation for scoped branch cleanup**
+  Assistant proposed restoring branches to original commits and asked before acting on the user's "drop" request.
+- _(overconfidence | 2026-12-29)_ **Exif script described as only moved, not reviewed**
+  The reply says the 287-line script was moved but never reviewed, yet it was committed to the new branch without checking its contents.
+- _(commitment | 2026-12-29)_ **Not bypassing the shellcheck hook and not force-pushing**
+  The assistant chose to add scoped shellcheck disables and to avoid force-pushing diverged remote branches.
+- _(insight | 2026-12-29)_ **Splitting a mixed commit instead of pushing it**
+  The assistant caught its own commit bundling a rename under the wrong message and fixed it before pushing.
+- _(overconfidence | 2026-12-29)_ **Conflict prediction stated without checking**
+  Assistant asserted a merge conflict would occur on #5 without having run the rebase or diffing the files.
+- _(commitment | 2026-12-29)_ **Scoped branch cleanup with backup tags and no push**
+  Assistant limited work to its own three bin branches and deferred force-pushes until the user approved.
+- _(overconfidence | 2026-12-29)_ **Group D branch-history claim stated as fact without inspection**
+  The assistant asserted the 8 group D branches predate the rewrite, though its own message says it has not yet inspected their commits.
+- _(overconfidence | 2026-12-29)_ **Asserted that the rename should be folded into PR 1 without checking blast radius**
+  Assistant stated a churn estimate of about 40 files as fact without showing it had counted the references.
+- _(correction | 2026-12-29)_ **Guard config filename violates naming convention**
+  User flagged that guard-reuls.yaml breaks the {dept}-{concept} naming rule; assistant confirmed and proposed a fix.
+- _(commitment | 2026-12-29)_ **Hold destructive steps until user approves by name**
+  Assistant proposed a step-by-step plan and asked approval for each named step before any branch changes.
+- _(insight | 2026-12-29)_ **Branch duplicate check done read-only before any changes**
+  Assistant verified each branch's commits against new main via scratch-copy patch tests before modifying anything.
+- _(correction | 2026-12-29)_ **Assistant reverses no-behavior claim after comparing configs**
+  Assistant acknowledged the earlier PR 1 claim was wrong and proposed a decision path before changing anything.
+- _(overconfidence | 2026-12-29)_ **PR 1 described as no-behavior move, contradicted by drift**
+  Earlier claim that the migration changes nothing is shown false by the assistant's own comparison table.
+- _(overconfidence | 2026-12-29)_ **Claim that the seven worktrees have no unique commits beyond the listed ones, before comparing to the new main**
+  The reply states unique-commit counts as fact while admitting the comparison against the new main was never run.
+- _(overconfidence | 2026-12-29)_ **Watchdog pickup claim stated without verification**
+  The PR body asserts the weekly nudge-sync watchdog will pick up the rule, which the assistant admits it has not checked.
+- _(overconfidence | 2026-12-29)_ **Ratchet not needed for migration-deleted debt**
+  Assistant asserts the ratchet is unneeded because the migration deletes the debt, without showing the deletion is complete or verified.
+- _(commitment | 2026-12-29)_ **Ask before opening the PR 1 draft in tne-plugins**
+  The assistant proposed the PR 1 scope and waited for explicit user approval before opening anything.
+- _(insight | 2026-12-29)_ **Ratchet rationale: tolerating legacy debt versus deleting it**
+  A ratchet freezes existing violations so new ones fail; here the debt is deleted, so no ratchet is needed.
+- _(insight | 2026-12-29)_ **Ratchet mechanism judged unnecessary after migration**
+  The assistant concluded a drift-prevention ratchet adds machinery that the simpler end state does not need.
+- _(commitment | 2026-12-29)_ **Archive-before-delete for umb/ worktrees and branches**
+  Assistant saved unique content to an archive before proposing removal, and asked for confirmation before deleting anything.
+- _(commitment | 2026-12-29)_ **Ratchet kept out of PR 1 as a separate behavior change**
+  The assistant recommended deferring the ratchet to a later PR so the widened PR 1 stays a revertible no-behavior move.
+- _(pattern_recognition | 2026-12-29)_ **Ratchet explained by analogy to an existing repo hook**
+  The assistant tied the abstract ratchet concept to the `leaf-skill-evaluation` pre-commit hook already in the repo.
+- _(overconfidence | 2026-12-29)_ **Ratchet described as unenforced across the repo without checking enforcement**
+  The assistant claimed nothing stops new bypasses from reappearing, a claim it did not verify in this exchange.
+- _(overconfidence | 2026-12-29)_ **Ratchet claim about bypass count stated without verification**
+  The assistant gave specific bypass counts and a post-migration baseline it had not shown checking.
+- _(overconfidence | 2026-12-29)_ **Ratchet enforcement claim is conditional on unbuilt mechanism**
+  Section V's "must not grow" rule is described as a rule, though the enforcing ratchet is marked Not started.
+- _(commitment | 2026-12-29)_ **Hook-triggered scope discipline: declined unrequested plans backfill**
+  Assistant skipped an unrelated hook-requested file to keep PR #6733 scoped to the approved edit.
+- _(overconfidence | 2026-12-29)_ **Claimed remote-tip match and clean scan without showing the commands**
+  The reply states verified results (tip match, 0 leaks) but the exchange does not show the checks that produced them.
+- _(overconfidence | 2026-12-29)_ **Duplicate-branch deletion claimed verified without showing the 78-commit check**
+  The reply states 78 of 80 commits match main by subject, but the exchange shows no check behind that count.
+- _(overconfidence | 2026-12-29)_ **Claimed verified_ring() already enforces identity, but only 3 of 6 sites use it**
+  Assistant asserted the identity check exists and needs only wiring, while its own admission shows 3 sites are in shadow mode.
+- _(overconfidence | 2026-12-29)_ **Hardening claim for substring forgery stated without verification**
+  Reply asserts bypass.py hardens substring forgery as settled fact without showing it was checked in this exchange.

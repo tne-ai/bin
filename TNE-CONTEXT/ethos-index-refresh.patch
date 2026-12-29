@@ -1,0 +1,132 @@
+diff --git a/plugins/tne/skills/p-cai-ethos7-rule-nav/d-cpo75-ethos-index.yaml b/plugins/tne/skills/p-cai-ethos7-rule-nav/d-cpo75-ethos-index.yaml
+index 86a8caee28..631a82578f 100644
+--- a/plugins/tne/skills/p-cai-ethos7-rule-nav/d-cpo75-ethos-index.yaml
++++ b/plugins/tne/skills/p-cai-ethos7-rule-nav/d-cpo75-ethos-index.yaml
+@@ -1,5 +1,5 @@
+ version: 1
+-built_at: '2026-12-08T07:24:03Z'
++built_at: '2026-12-21T17:11:32Z'
+ source: rebuilt by rebuild-ethos-index.py from r-* frontmatter + body extraction
+ nodes:
+ - id: r-cai-fleet143-entry-points
+@@ -1252,9 +1252,9 @@ nodes:
+   - declares
+   description: 'DeltaProp governing rule. Defines forward (producer change → downstream
+     consumers) and backward (consumer stale → upstream regenerate) propagation across
+-    the unified skill graph. Use when: implementing or modifying propagation logic,
+-    deciding write semantics for downstream outputs, debugging stale derived outputs,
+-    or wiring delta_prop:true on a producer skill.'
++    the unified skill graph, and the brownfield backfill that keeps every subject''s
++    plan current — a missing plan is written, a stale one updated. Use when: implementing
++    or modifying propagation logic, deciding write semantics for downstream outputs,'
+ - id: r-cai-arch119-leaf-to-process-promotion
+   tier: 1
+   aphorism: Prefixes are earned, not assigned.
+@@ -1977,11 +1977,11 @@ nodes:
+   - agent-scope
+   - build-stamp
+   description: Prefer a deterministic script/workflow over an agent-invoked skill
+-    wherever the task has a fixed, mechanically-computable outcome (e.g. build stamping,
+-    version bumps, generated file sync). Agent-driven steps are for judgment calls;
+-    anything that always produces the same output from the same inputs belongs in
+-    a script triggered by a deterministic event (git push, file change), not in a
+-    skill an age
++    wherever the task has a fixed, mechanically-computable outcome (e.g. per-skill
++    hash stamping, lockfile sync, generated file sync). Agent-driven steps are for
++    judgment calls; anything that always produces the same output from the same inputs
++    belongs in a script triggered by a deterministic event (git push, file change),
++    not in a ski
+ - id: r-cai-arch178-harness-signal-env-var
+   tier: 1
+   aphorism: One flag beats a health check.
+@@ -6312,7 +6312,7 @@ nodes:
+     commit-push discipline, diagnose-and-fix pipelines, and merge gate contracts.'
+ - id: r-cto-dev100-build-stamp
+   tier: 1
+-  aphorism: Every build is stamped; the stamp is the build identity in time.
++  aphorism: Store one tag; compute the rest.
+   domain:
+   - code
+   - devops
+@@ -6321,20 +6321,22 @@ nodes:
+   full_text_path: plugins/tne/skills/r-cto-dev100-build-stamp/SKILL.md
+   topics:
+   - build
++  - identity
++  - tag
++  - version
+   - stamp
++  - integrity
++  - hash
+   - code
+   - devops
+   - architecture
+   - ethos
+   - governs
+-  - version
+-  - every
+-  - stamped
+-  description: 'Build stamp ethos: governs version signalling for marketplace plugins.
+-    One stamp per landed PR (via cto-dev11-squash-merge), no circular hashes. Semver
+-    base (user-controlled) + auto-incremented build number (+N) computed at merge
+-    time. Read when writing or reviewing cto-dev21-build-stamp, cto-dev11-squash-merge,
+-    or any plugin.json/marketplace.json versioning.'
++  description: 'Build identity ethos: release identity is ONE stored git tag; commits
++    since the tag, UTC commit date and short SHA are computed at read time, never
++    committed. Per-skill integrity (metadata.hash + metadata.version) is stamped by
++    the pre-commit stamp-skills hook. No counts, KLOC or timestamps in plugin.json
++    or marketplace.json. Read when writing or reviewing the version skill, cto-dev21-build-stamp,'
+ - id: r-cto-dev101-unicode-first
+   tier: 1
+   aphorism: Unicode is the default encoding; ASCII-only is a deliberate restriction.
+@@ -8544,7 +8546,8 @@ nodes:
+   description: When a new skill's job is to BE the old skill under a broader name
+     (same scope, same slot, same callers) — not to coexist alongside it — rename the
+     skill in place (git mv, update name/description, update every caller) rather than
+-    leaving a deprecated redirect stub next to a new skill file. No redirect stub is left behind.
++    leaving a deprecated redirect stub next to a new skill file. No redirect stub
++    is left behind.
+ - id: r-cai-arch-smoke-means-fire
+   tier: 2
+   aphorism: One gap found is never one gap fixed.
+@@ -10544,6 +10547,20 @@ nodes:
+   description: Root ethos for the CIO Connections department. Founding law — all other
+     r-cio-connections* are subordinate to it. Governs the ports-and-adapters pattern
+     for all external-system integrations.
++- id: r-cio-crm90-ethos
++  tier: 2
++  aphorism: The record says it, a person confirms it, nothing leaves without a GO.
++  domain:
++  - cio
++  - crm
++  - customer
++  - gate
++  applies_when: {}
++  full_text_path: plugins/tne/skills/r-cio-crm90-ethos/SKILL.md
++  description: 'Root ethos for CIO CRM work on the customer record: propose and a
++    person confirms, every claim grounded in the record, a question is not a decision,
++    promise only what is owed, drafts are never sent by the agent. Founding law for
++    the cio-crm skills; subordinate to r-cio-comms90-ethos.'
+ - id: r-cio-doc92-redline-font-match
+   tier: 2
+   aphorism: ''
+@@ -11264,8 +11281,7 @@ nodes:
+     that maps each product to a buyer action and a category verb.
+ - id: r-cmo100-content-ownership
+   tier: 2
+-  aphorism: 'No CMO creative brief found. Run: `/tne:cmo54-write-creative-brief PRODUCT=<product>
+-    ORG=<org>` or `/tne:p-cmo7-write-marketing-plan` first.'
++  aphorism: ''
+   domain: []
+   applies_when: {}
+   full_text_path: plugins/tne/skills/r-cmo100-content-ownership/SKILL.md
+@@ -11812,8 +11828,7 @@ nodes:
+     lifecycle.'
+ - id: r-cpo94-product-taxonomy
+   tier: 2
+-  aphorism: Which layer does this product belong to? (Orion = runtime / Compass =
+-    agent control / Catalyst = courses + residency / TNE = end-user app)
++  aphorism: ''
+   domain: []
+   applies_when: {}
+   full_text_path: plugins/tne/skills/r-cpo94-product-taxonomy/SKILL.md
