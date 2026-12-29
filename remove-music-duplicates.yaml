@@ -98,5 +98,10 @@ tiebreak:
 #   prefix  make a new playlist named prefix + name, and warn
 #   replace delete the existing playlist and make it again (the library is backed up first)
 playlists:
+  # album: one playlist per snapshot album. year: one composite per year, named year_name, from every
+  # snapshot album whose name holds a year ("Billboard 100 2015-04-03" -> "Billboard 100 2015").
+  group_by: year
+  year_name: "Billboard 100 {year}"
+  year_re: "(?:19|20)\\d\\d"
   on_collision: skip
   prefix: "Atomic "

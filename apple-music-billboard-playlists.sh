@@ -5,7 +5,8 @@
 ##
 ## Goal: one atomic track per song, so a chart snapshot is a playlist and not a copy of the music.
 ## Each snapshot album ("Billboard 100 2012-01-28") is one week of a chart, so the same song is in
-## the library once per week. This makes one playlist per snapshot. Every entry points at ONE
+## the library once per week. This makes one composite playlist per year ("Billboard 100 2015" from
+## every album dated 2015), or one per snapshot with playlists.group_by: album in the rules table. Every entry points at ONE
 ## atomic track per song: the original (same name and artist on a non-snapshot album, not protected,
 ## playable, chosen with the rules in remove-music-duplicates.yaml), otherwise the best snapshot copy,
 ## which then stays as that song's atomic track.

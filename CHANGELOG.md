@@ -4,6 +4,10 @@
 
 ### Added
 
+- `apple-music-billboard-playlists.sh` makes one composite playlist per year ("Billboard 100 2015"
+  from every album dated 2015) with each song once, instead of one per weekly snapshot. The grouping,
+  the name and the year pattern are config in `remove-music-duplicates.yaml` under `playlists:`
+  (`group_by: year|album`).
 - `apple-music-billboard-playlists.sh -c skip|prefix|replace`: what to do when a playlist of the
   same name exists. The default stays skip, now with a warning that says whether it is smart or
   plain and how many tracks it has; `prefix` makes `prefix + name`; `replace` deletes that

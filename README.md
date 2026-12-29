@@ -211,6 +211,8 @@ and SSH keys.
 
 Goal: one atomic track per song, so a Billboard chart snapshot is a playlist and not a copy of the music. Each snapshot album ("Billboard 100 2012-01-28") is one week of a chart, so a song repeats once per week. This makes one playlist per snapshot, and every entry points at one atomic track per song: the original (same name and artist on a non-snapshot album, not protected, playable, using the rules in `remove-music-duplicates.yaml`), otherwise the best snapshot copy. Dry run by default: the CSV (stdout or `-o file`) lists each entry as ORIGINAL, ATOMIC or SHARED. `-f` backs up the library, then makes at most `-l` new playlists (default 5) and checks that each holds every entry; a failed check exits 1. It never deletes a track and never changes a playlist that already exists, so a rerun continues where the last stopped. `-a` sets the album regex that marks a snapshot. Needs macOS and `yq`.
 
+Snapshots are grouped by the year in the album name: "Billboard 100 2015-04-03" and every other 2015 album make one composite "Billboard 100 2015", with each song in it once. `playlists.group_by: album` in `remove-music-duplicates.yaml` goes back to one playlist per album, and `year_name` and `year_re` set the name and the year pattern.
+
 When a playlist of the same name already exists (for example a smart playlist), the default is to leave it alone and warn, saying whether it is smart or plain and how many tracks it holds. `-c prefix` makes a new playlist named with the prefix instead, and `-c replace` deletes the existing playlist and makes it again. The default mode and the prefix are in `remove-music-duplicates.yaml` under `playlists:` (`on_collision: skip`, `prefix: "Atomic "`).
 
 ### `change-string.sh`
