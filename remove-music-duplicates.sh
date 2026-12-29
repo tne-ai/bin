@@ -14,9 +14,9 @@
 ##   Matched AAC > Uploaded MP3 > other MP3 (local-only etc.), unless the MP3 is the better sound:
 ##   AAC counts as bit rate / 0.7. Purchased, Apple Music, HLS streams, lossless and video are
 ##   never touched; a kind no rule matches is UNMATCHED (skipped, you are asked what to do, -k shows them all).
-## Planned, not built: an unresolved entry (no kind or length, Time column "Continuous") with an identical normal
-## track (same name, artist and album) is deleted; with none, it is left alone and a warning is printed.
-## See plans/2026-12-27-music-dedupe-unresolved-entries.md.
+## An unresolved entry (no kind or length, Time column "Continuous") with an identical playable normal track
+## (same name, artist and album) and no file of its own is deleted; with none, it is left alone and reported
+## as a WARN row and in the summary. See plans/2026-12-27-music-dedupe-unresolved-entries.md.
 ## Dry run by default: the CSV goes to stdout (or -o file), the summary and a random
 ## spot check of -s groups go to stderr. -f backs up the library, then deletes at most -l.
 ##

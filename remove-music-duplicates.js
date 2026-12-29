@@ -29,17 +29,19 @@ function loadConfig(path) {
   return cfg;
 }
 
-// first rule whose patterns all match; a config with no catch-all protects the rest
+// first rule whose patterns all match; a config with no catch-all protects the rest.
+// delete_if_identical: a protected track that is still deleted when an identical normal track exists (see plan)
 function classify(t, cfg) {
   for (var i = 0; i < cfg.rules.length; i++) {
     var r = cfg.rules[i];
     if (r._kind && !r._kind.test(String(t.kind || ''))) continue;
     if (r._cloud && !r._cloud.test(String(t.cloud || ''))) continue;
     if (r.local !== undefined && t.local !== r.local) continue;   // local: false matches only a track known to have no file
-    return { protect: !!r.protect, rank: r.rank === undefined ? 9 : r.rank, cls: r.name, why: r.why || '' };
+    return { protect: !!r.protect, rank: r.rank === undefined ? 9 : r.rank, cls: r.name, why: r.why || '',
+             ifIdentical: !!r.delete_if_identical };
   }
   // no rule matched: never touched, but reported so the table can be extended
-  return { protect: true, rank: 9, cls: UNMATCHED, why: 'no rule matches this kind and cloud status' };
+  return { protect: true, rank: 9, cls: UNMATCHED, why: 'no rule matches this kind and cloud status', ifIdentical: false };
 }
 
 var UNMATCHED = 'UNMATCHED';
@@ -113,23 +115,27 @@ function groupKey(t) { return norm(t.name) + '|' + norm(t.artist) + '|' + norm(t
 
 // the tracks that sit in a possible duplicate group: the only ones worth a file lookup
 function candidates(tracks, cfg) {
-  var groups = {};
+  var groups = {}, pending = {}, out = [];
   tracks.forEach(function (t) {
     t._c = classify(t, cfg);
+    if (identicalOnly(t)) { pending[groupKey(t)] = true; out.push(t); return; }   // its own file lookup too
     if (t._c.protect) return;
     (groups[groupKey(t)] = groups[groupKey(t)] || []).push(t);
   });
-  var out = [];
-  Object.keys(groups).forEach(function (k) { if (groups[k].length > 1) out = out.concat(groups[k]); });
+  Object.keys(groups).forEach(function (k) { if (groups[k].length > 1 || pending[k]) out = out.concat(groups[k]); });
   return out;
 }
+
+// a protected entry that is deleted only when an identical normal track exists, and that can be compared (it has a name)
+function identicalOnly(t) { return t._c.protect && t._c.ifIdentical && norm(t.name) !== ''; }
 
 // tracks: [{id,name,artist,album,duration,bitRate,plays,added,kind,cloud,local,ext}]
 // -> {rows: [header, ...], losers: [id, ...], groups: [[track, ...], ...]}
 function plan(tracks, cfg) {
-  var groups = {};
+  var groups = {}, unresolved = [];
   tracks.forEach(function (t) {
     t._c = classify(t, cfg);
+    if (t._c.protect && t._c.ifIdentical) unresolved.push(t);
     if (t._c.protect) return;
     (groups[groupKey(t)] = groups[groupKey(t)] || []).push(t);
   });
@@ -167,7 +173,44 @@ function plan(tracks, cfg) {
       });
     });
   });
-  return { rows: rows, losers: losers, keeperOf: keeperOf, groups: found, unmatched: unmatchedPairs(tracks, cfg) };
+  var warnings = planUnresolved(unresolved, groups, cfg, rows, losers, keeperOf, found);
+  return { rows: rows, losers: losers, keeperOf: keeperOf, groups: found, warnings: warnings, unmatched: unmatchedPairs(tracks, cfg) };
+}
+
+// An unresolved entry (Music has not loaded its details) is deleted when a normal, playable track has the
+// same name, artist and album, and the entry has no file of its own. Otherwise it is left alone and
+// reported as a WARN row. Returns the warnings. plans/2026-12-27-music-dedupe-unresolved-entries.md
+function planUnresolved(unresolved, groups, cfg, rows, losers, keeperOf, found) {
+  var byKey = {}, warnings = [], listed = {};
+  rows.slice(1).forEach(function (r) { listed[r[13]] = true; });
+  function row(t, action, gi) {
+    var added = t.added ? new Date(t.added).toISOString().slice(0, 10) : '';
+    rows.push([action, t._c.cls, t.cloud, t.kind, t.local ? 'yes' : 'no', t.ext || '', t.name, t.artist, t.album,
+               Math.round(t.duration), t.bitRate, t.plays, added, t.id, gi]);
+  }
+  unresolved.forEach(function (t) {
+    var key = groupKey(t), why = '';
+    var pool = (groups[key] || []).filter(function (m) { return m._a !== 'DELETE' && eligible(m, cfg); });
+    if (norm(t.name) === '') why = 'no name, so nothing to compare';
+    else if (t.local === true) why = 'has a file on disk';
+    else if (!pool.length) why = 'no identical playable track';
+    if (why) { t._a = 'WARN'; warnings.push({ id: t.id, cloud: t.cloud, name: t.name, album: t.album, why: why }); return; }
+    pool.sort(compareBy(cfg, pool));
+    (byKey[key] = byKey[key] || { keeper: pool[0], dups: [] }).dups.push(t);
+  });
+  Object.keys(byKey).forEach(function (k) {
+    var g = byKey[k], gi;
+    g.keeper._a = g.keeper._a || 'KEEP';
+    found.push([g.keeper].concat(g.dups));
+    gi = found.length;
+    if (!listed[g.keeper.id]) row(g.keeper, 'KEEP', gi);
+    g.dups.forEach(function (t) { t._a = 'DELETE'; losers.push(t.id); keeperOf[t.id] = g.keeper; row(t, 'DELETE', gi); });
+  });
+  warnings.forEach(function (w) {
+    var t = unresolved.filter(function (u) { return u.id === w.id; })[0];
+    row(t, 'WARN', '');
+  });
+  return warnings;
 }
 
 // n random duplicate groups, KEEP first, so a human can check them in Music.app
@@ -225,6 +268,14 @@ function kindsReport(cfg, out) {
   return unmatchedMessage(tracks.length + ' tracks, ' + (rows.length - 1) + ' kind/cloud combinations', unmatchedPairs(tracks, cfg));
 }
 
+// unresolved entries left alone because no identical normal track exists (WARN rows in the CSV)
+function warningMessage(warnings) {
+  if (!warnings.length) return '';
+  return '\n' + warnings.length + ' unresolved entries left alone, no identical normal track (WARN rows in the CSV): ' +
+         warnings.slice(0, 10).map(function (w) { return 'id ' + w.id + ' ' + JSON.stringify(w.name || '') + ' (' + w.why + ')'; }).join('; ') +
+         (warnings.length > 10 ? '; and ' + (warnings.length - 10) + ' more' : '');
+}
+
 function unmatchedMessage(msg, pairs) {
   if (!pairs.length) return msg;
   var n = pairs.reduce(function (a, r) { return a + r[5]; }, 0);
@@ -233,6 +284,7 @@ function unmatchedMessage(msg, pairs) {
 }
 
 function selftest(cfg) {
+  function U(id, o) { return T(id, '', 'matched', Object.assign({ duration: 0, bitRate: 0, local: false, ext: '' }, o || {})); }
   function T(id, kind, cloud, o) {
     return Object.assign({ id: id, name: 'Song', artist: 'A', album: 'B', duration: 200,
                            bitRate: 256, plays: 0, added: '2020-01-01', kind: kind, cloud: cloud, local: true, ext: 'mp3' }, o || {});
@@ -285,10 +337,27 @@ function selftest(cfg) {
     T(38, 'Mystery audio', 'matched', { name: 'Mystery' }),                              // no rule: UNMATCHED, never touched
     T(18, 'AAC audio file', 'matched', { name: 'Odd', ext: 'xyz' }),                   // extension not on the unlocked list
     T(19, 'MPEG audio file', 'uploaded', { name: 'Odd', bitRate: 320 }),
+    U(60, { name: 'Blank' }),                                                            // unresolved with an identical normal track: deleted
+    T(61, 'MPEG audio file', 'uploaded', { name: 'Blank' }),
+    U(62, { name: 'Alone' }),                                                            // unresolved with no identical track: warned, kept
+    U(63, { name: 'Grey' }),                                                             // the only identical track is greyed out: warned, kept
+    T(64, 'MPEG audio file', 'uploaded', { name: 'Grey', enabled: false }),
+    U(65, { name: 'HasFile', local: true, ext: 'mp3' }),                                 // has a file of its own: never deleted
+    T(66, 'MPEG audio file', 'uploaded', { name: 'HasFile' }),
+    U(67, { name: '', artist: '', album: '' }),                                          // no name: nothing to compare, warned
+    U(68, { name: 'Away', album: 'Elsewhere' }),                                        // copy only on another album: warned
+    T(69, 'MPEG audio file', 'uploaded', { name: 'Away' }),
+    U(70, { name: 'Twice' }),                                                            // two unresolved copies of one track: both go
+    U(71, { name: 'Twice' }),
+    T(72, 'MPEG audio file', 'uploaded', { name: 'Twice' }),
+    U(73, { name: 'Dup' }),                                                              // identical track is a kept member of a normal group
+    T(74, 'MPEG audio file', 'uploaded', { name: 'Dup', bitRate: 320 }),
+    T(75, 'MPEG audio file', 'uploaded', { name: 'Dup', bitRate: 128 }),
   ], cfg);
   var spot = spotCheck(r.groups, 5);
   return JSON.stringify({ unmatched: r.unmatched, keep: r.rows.filter(function (x) { return x[0] === 'KEEP'; }).map(function (x) { return x[13]; }).sort(function (a, b) { return a - b; }),
                           ghosts: r.rows.filter(function (x) { return x[1] === 'ghost'; }).map(function (x) { return x[13]; }).sort(function (a, b) { return a - b; }),
+                          warns: r.warnings.map(function (w) { return w.id; }).sort(function (a, b) { return a - b; }),
                           losers: r.losers.sort(function (a, b) { return a - b; }), groups: r.groups.length, spot: spot.length,
                           spotKeepsFirst: spot.every(function (g) { return g.indexOf('KEEP') === 0; }) });
 }
@@ -356,6 +425,7 @@ function run(argv) {
   var msg = tracks.length + ' tracks scanned; ' + p.groups.length + ' duplicate groups; ' +
             p.losers.length + ' marked DELETE';
   msg = unmatchedMessage(msg, p.unmatched);
+  msg += warningMessage(p.warnings);
   if (spot > 0 && p.groups.length) {
     msg += '\nspot check, ' + Math.min(spot, p.groups.length) + ' random groups (verify these in Music):\n\n' +
            spotCheck(p.groups, spot).join('\n\n');

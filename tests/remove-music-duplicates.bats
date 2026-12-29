@@ -124,8 +124,8 @@ run_script() {
 	# 43 is a purchased local .m4a (owned, unlocked) and beats MP3 44; 45 (cloud-only) and 47 (.m4p locked) cannot be kept, so the MP3 is kept and they are left alone
 	# 34 is a 128 kbps uploaded AAC (183 as MP3) so the 320 kbps MP3 35 is kept; 36 is a 192 kbps AAC (274 as MP3) so it beats the 256 kbps MP3 37
 	# 30 is HLS media (protected, never grouped), 32 is AIFF (owned lossless, beats MP3 33; 49 beats the matched AAC 50), 38 matches no rule
-	[[ "$output" == *'"keep":[3,10,13,14,16,19,21,23,25,26,32,35,36,39,42,43,46,48,49]'* ]]
-	[[ "$output" == *'"losers":[1,2,5,7,8,11,15,17,22,24,27,33,34,37,40,41,44,50]'* ]]
+	[[ "$output" == *'"keep":[3,10,13,14,16,19,21,23,25,26,32,35,36,39,42,43,46,48,49,61,72,74]'* ]]
+	[[ "$output" == *'"losers":[1,2,5,7,8,11,15,17,22,24,27,33,34,37,40,41,44,50,60,70,71,73,75]'* ]]
 }
 
 # bats test_tags=unit
@@ -139,14 +139,38 @@ run_script() {
 }
 
 # bats test_tags=unit
+@test "remove-music-duplicates.js: an unresolved entry goes only when an identical playable track exists" {
+	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only (osascript)"
+	command -v yq >/dev/null || skip "yq needed"
+	yq -o=json "$SRC_DIR/remove-music-duplicates.yaml" >"$T/rules.json"
+	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
+	[ "$status" -eq 0 ]
+	# 60, 70, 71 and 73 have an identical playable track (61, 72, 74) and no file of their own: deleted
+	# 62 has no identical track; 63 only a greyed-out one; 65 has a file; 67 has no name; 68 only a copy on another album: warned, kept
+	[[ "$output" == *'"warns":[62,63,65,67,68]'* ]]
+	[[ "$output" == *'60,70,71,73,75]'* ]]
+}
+
+# bats test_tags=unit
+@test "remove-music-duplicates.js: without delete_if_identical an unresolved entry is protected" {
+	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only (osascript)"
+	command -v yq >/dev/null || skip "yq needed"
+	sed 's/delete_if_identical: true, //' "$SRC_DIR/remove-music-duplicates.yaml" | yq -o=json >"$T/rules.json"
+	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *'"warns":[]'* ]]
+	[[ "$output" != *'60,'* ]]
+}
+
+# bats test_tags=unit
 @test "remove-music-duplicates.js: require_local_file keeps the local MP3 over a cloud-only AAC" {
 	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only (osascript)"
 	command -v yq >/dev/null || skip "yq needed"
 	sed 's/require_local_file: false/require_local_file: true/' "$SRC_DIR/remove-music-duplicates.yaml" | yq -o=json >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"keep":[3,11,13,15,16,19,21,23,25,26,32,35,36,39,42,43,46,48,49]'* ]]
-	[[ "$output" == *'"losers":[1,2,5,7,8,17,22,24,27,33,34,37,40,41,44]'* ]]
+	[[ "$output" == *'"keep":[3,11,13,15,16,19,21,23,25,26,32,35,36,39,42,43,46,48,49,61,72,74]'* ]]
+	[[ "$output" == *'"losers":[1,2,5,7,8,17,22,24,27,33,34,37,40,41,44,60,70,71,73,75]'* ]]
 }
 
 # bats test_tags=unit
@@ -157,8 +181,8 @@ run_script() {
 	sed 's/\(name: matched-aac.*\)rank: 0}/\1rank: 5}/' "$SRC_DIR/remove-music-duplicates.yaml" | yq -o=json >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"keep":[5,10,13,14,16,19,21,23,24,26,32,35,36,39,42,43,46,48,49]'* ]]
-	[[ "$output" == *'"losers":[1,2,3,7,8,11,15,17,22,25,27,33,34,37,40,41,44,50]'* ]]
+	[[ "$output" == *'"keep":[5,10,13,14,16,19,21,23,24,26,32,35,36,39,42,43,46,48,49,61,72,74]'* ]]
+	[[ "$output" == *'"losers":[1,2,3,7,8,11,15,17,22,25,27,33,34,37,40,41,44,50,60,70,71,73,75]'* ]]
 }
 
 # bats test_tags=unit
@@ -210,7 +234,7 @@ run_script() {
 	yq -o=json "$SRC_DIR/remove-music-duplicates.yaml" >"$T/rules.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
 	[ "$status" -eq 0 ]
-	[[ "$output" == *'"groups":14'* ]]
+	[[ "$output" == *'"groups":18'* ]]
 	[[ "$output" == *'"ghosts":[22]'* ]]
 	[[ "$output" == *'"spot":5'* ]]
 	[[ "$output" == *'"spotKeepsFirst":true'* ]]

@@ -38,10 +38,13 @@ rules:
   # Copy-protected or streamed kinds: Purchased/Protected (FairPlay), Apple Music downloads and
   # HLS media (a streamed .movpkg package, FairPlay-encrypted, no standalone file).
   - {name: apple-kind, kind: "apple music|protected|hls", protect: true, why: "copy protected or streamed"}
-  # a catalog entry whose file details Music has not loaded: no kind, no bit rate
-  # Protected for now. Planned: delete when an identical normal track exists, warn when none does
-  # (plans/2026-12-27-music-dedupe-unresolved-entries.md). 151 entries on 2026-12-27: 140 identical, 2 other album, 9 none.
-  - {name: unresolved, kind: "^$", protect: true, why: "Music has not loaded its file details"}
+  # A catalog entry whose file details Music has not loaded: no kind, no length, no bit rate (the Time
+  # column shows "Continuous"). It cannot be ranked, so it is never grouped or kept. delete_if_identical:
+  # it is deleted when a playable normal track has the same name, artist and album and the entry has no
+  # file of its own; otherwise it is left alone and reported as a WARN row. A copy on another album does
+  # not count. 151 entries on 2026-12-27: 140 identical, 2 other album, 9 none.
+  # See plans/2026-12-27-music-dedupe-unresolved-entries.md.
+  - {name: unresolved, kind: "^$", protect: true, delete_if_identical: true, why: "Music has not loaded its file details"}
   # A ghost is a dead entry: no file on disk and no copy in the cloud (cloud status per keeper.ghost_cloud).
   # It can never be kept, and goes whenever its group has a keeper.
   - {name: ghost, cloud: "^unknown$", local: false, rank: 4}
