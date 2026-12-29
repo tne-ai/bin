@@ -177,13 +177,14 @@ read_m4a() { uv run --with mutagen python -c 'import sys;from mutagen.mp4 import
 	[[ "$(read_m4a "$M")" == "-|Billboard 100 2015" ]]
 }
 
-@test "billboard-mp3-grouping: chart sizes are a setting, -z adds a number and a size outside the list is skipped" {
+@test "billboard-mp3-grouping: chart sizes are a setting, -z adds a number and the number must follow Billboard and be in the list" {
 	C="$T/mp3/Other/c.mp3"
-	mkdir -p "$T/sz/Billboard 40 2013-02-03" "$T/sz/Billboard 200 2020"
+	mkdir -p "$T/sz/Billboard 40 2013-02-03" "$T/sz/Billboard 200 2020" "$T/sz/Billboard Top 40 2014"
 	cp "$C" "$T/sz/Billboard 40 2013-02-03/d.mp3"
 	cp "$C" "$T/sz/Billboard 200 2020/e.mp3"
+	cp "$C" "$T/sz/Billboard Top 40 2014/f.mp3"
 	run_tag -v -o "$T/s1.csv" "$T/sz"
-	[[ "$output" == *"PLAN 1"* && "$output" == *"SKIP 1"* ]]
+	[[ "$output" == *"PLAN 1"* && "$output" == *"SKIP 2"* ]]
 	run_tag -z 40,100,200 -o "$T/s2.csv" "$T/sz"
-	[[ "$output" == *"PLAN 2"* ]]
+	[[ "$output" == *"PLAN 2"* && "$output" == *"SKIP 1"* ]]
 }

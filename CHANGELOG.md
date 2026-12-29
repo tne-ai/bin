@@ -4,6 +4,8 @@
 
 ### Changed
 
+- A chart album is "Billboard" then a number from `playlists.chart_sizes` (optionally after "Hot"), so
+  "Billboard Top 40" or "Billboard 200" are not charts. It was any text before the number.
 - Docs: the entries that show "Continuous" in the Time column are not all unloaded. The Apple Music
   ones are downloaded `.movpkg` streams and are never deleted.
 
