@@ -4,6 +4,10 @@
 
 ### Added
 
+- `apple-music-album-judge.sh` decides whether two album names are the same record: the script
+  settles the clear cases and a model (`ai_ask_json`, subscription login) the ambiguous ones, with a
+  cache and "different" on any doubt. `album-judge-eval.tsv` holds 20 fixture pairs that run against
+  the live model on demand (`-e`).
 - `apple-music-billboard-playlists.sh` makes one composite playlist per year ("Billboard 100 2015"
   from every album dated 2015) with each song once, instead of one per weekly snapshot. The grouping,
   the name and the year pattern are config in `remove-music-duplicates.yaml` under `playlists:`

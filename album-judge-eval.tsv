@@ -1,0 +1,21 @@
+# artist	album A	album B	expected (same|different). Run: apple-music-album-judge.sh -e album-judge-eval.tsv
+Fleetwood Mac	Rumours	Rumours (Deluxe Edition)	same
+Fleetwood Mac	Rumours	Rumours (Super Deluxe)	same
+Fleetwood Mac	Rumours	Rumours Live	different
+Fleetwood Mac	Rumours	Tusk	different
+U2	The Joshua Tree	The Joshua Tree (Remastered)	same
+U2	The Joshua Tree	Joshua Tree	same
+The Beatles	The Beatles (White Album)	The White Album CD2	same
+The Beatles	Abbey Road	Abbey Road (Super Deluxe Edition)	same
+The Beatles	Abbey Road	Let It Be	different
+Auli'i Cravalho	Moana (Original Motion Picture Soundtrack) [Deluxe Edition]	Moana (Original Motion Picture Soundtrack)	same
+ABBA	Arrival	Celebration Party Music	different
+ABBA	Gold: Greatest Hits	Gold - Greatest Hits	same
+ABBA	Gold: Greatest Hits	More Gold: Greatest Hits Vol. 2	different
+Adele	21	21 (Deluxe Edition)	same
+Adele	21	25	different
+Queen	Greatest Hits	Greatest Hits II	different
+Queen	Greatest Hits I, II & III	Greatest Hits I II III	same
+Michael Jackson	Thriller	Thriller 25 Super Deluxe Edition	same
+Michael Jackson	Thriller	Bad	different
+Nirvana	Nevermind	MTV Unplugged in New York	different

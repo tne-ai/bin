@@ -109,3 +109,13 @@ playlists:
   year_from_tag: true
   on_collision: skip
   prefix: "Atomic "
+
+# apple-music-album-judge.sh: are two album names the same record? The script decides the clear cases,
+# the model only the ambiguous ones, and any doubt means "different", so the entry is kept.
+album_judge:
+  model: haiku
+  prompt: >-
+    Two albums by {artist}: A = "{a}" and B = "{b}". Are they the same record, differing only in
+    edition, remaster, deluxe or expanded label, punctuation, or a disc split of one release? A live
+    album, a compilation, a different studio album or a different volume is NOT the same. Reply with
+    JSON only: {"same": true or false, "reason": "at most 10 words"}
