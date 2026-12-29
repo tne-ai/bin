@@ -188,3 +188,33 @@ read_m4a() { uv run --with mutagen python -c 'import sys;from mutagen.mp4 import
 	run_tag -z 40,100,200 -o "$T/s2.csv" "$T/sz"
 	[[ "$output" == *"PLAN 2"* && "$output" == *"SKIP 1"* ]]
 }
+
+@test "billboard-mp3-grouping: the lookup matches the lead artist and tries swapped title and artist" {
+	run uv run --with mutagen --with pyyaml python - "$SCRIPT" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("bmg", sys.argv[1])
+m = importlib.util.module_from_spec(spec); sys.modules["bmg"] = m; spec.loader.exec_module(m)
+assert m.lead_artist("Flo Rida Featuring Wynter") == "Flo Rida"
+assert m.lead_artist("Maroon 5 & Cardi B") == "Maroon 5"
+assert m.lead_artist("Pooh Shiesty, Lil Durk") == "Pooh Shiesty"
+assert m.lead_artist("Nat King Cole/Ralph Carmichael") == "Nat King Cole"
+assert m.lead_artist("Lil Wayne") == "Lil Wayne"
+songs = [
+    {"trackName": "Sugar (feat. Wynter)", "artistName": "Flo Rida", "collectionName": "Mail on Sunday", "releaseDate": "2008-01-01"},
+    {"trackName": "Guap", "artistName": "Big Sean", "collectionName": "Hall of Fame", "releaseDate": "2013-01-01"},
+    {"trackName": "Hit", "artistName": "Solo", "collectionName": "Hit - Single", "releaseDate": "2010-01-01"},
+]
+m.itunes_search = lambda name, artist: songs
+m.time.sleep = lambda s: None
+class O: cache = {}; cache_path = None; delay = 0
+assert m.itunes_album("Sugar", "Flo Rida Featuring Wynter", O) == "Mail on Sunday"
+assert m.itunes_album("Big Sean", "Guap", O) == "Hall of Fame"
+assert m.itunes_album("Hit", "Solo", O) == ""
+m.itunes_search = lambda name, artist: None
+O.cache = {}
+assert m.itunes_album("Sugar", "Flo Rida", O) == "" and O.cache == {}
+print("ok")
+PY
+	[ "$status" -eq 0 ]
+	[[ "$output" == *ok ]]
+}

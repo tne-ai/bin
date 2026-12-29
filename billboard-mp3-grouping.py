@@ -251,6 +251,17 @@ def load_library(csv_path: str | None) -> dict[tuple[str, str], str]:
     return found
 
 
+LEAD_SPLIT = re.compile(
+    r"\s+(?:featuring|feat\.?|ft\.?|with|and|x|&)\s+|\s*[,/]\s*",
+    re.IGNORECASE,
+)
+
+
+def lead_artist(artist: str) -> str:
+    """Return the first artist of "X & Y", "X Featuring Y" or "X, Y"."""
+    return LEAD_SPLIT.split(artist.strip(), maxsplit=1)[0]
+
+
 def itunes_search(name: str, artist: str) -> list[dict[str, str]] | None:
     """Ask the iTunes Search API for songs; None when the call fails."""
     query = urllib.parse.urlencode(
@@ -273,15 +284,30 @@ def itunes_album(name: str, artist: str, opts: Options) -> str:
     key = f"{norm(name)}|{norm(artist)}"
     if key in opts.cache:
         return opts.cache[key]
-    results = itunes_search(name, artist)
-    if results is None:
+    album = pick_album(name, artist, opts)
+    if album == "":  # some tags swap title and artist
+        album = pick_album(artist, name, opts)
+    if album is None:
         return ""  # not cached: a later run tries again
+    opts.cache[key] = album
+    if opts.cache_path:
+        text = json.dumps(opts.cache, indent=1, ensure_ascii=False)
+        opts.cache_path.write_text(text)
+    return album
+
+
+def pick_album(name: str, artist: str, opts: Options) -> str | None:
+    """Return the earliest real album of the song, "" if none, None if lookup failed."""
+    results = itunes_search(name, lead_artist(artist))
+    if results is None:
+        return None
     time.sleep(opts.delay)
+    lead = norm(lead_artist(artist))
     good = [
         r
         for r in results
         if norm(r.get("trackName", "")) == norm(name)
-        and norm(artist) in norm(r.get("artistName", ""))
+        and lead in norm(r.get("artistName", ""))
         and r.get("collectionName")
         and not NOT_AN_ALBUM.search(r["collectionName"])
         and not NOT_ORIGINAL.search(r["collectionName"])
@@ -292,12 +318,7 @@ def itunes_album(name: str, artist: str, opts: Options) -> str:
         edition = bool(EDITION.search(r["collectionName"]))
         return r.get("releaseDate", "9999")[:10], edition
 
-    album = min(good, key=order)["collectionName"] if good else ""
-    opts.cache[key] = album
-    if opts.cache_path:
-        text = json.dumps(opts.cache, indent=1, ensure_ascii=False)
-        opts.cache_path.write_text(text)
-    return album
+    return min(good, key=order)["collectionName"] if good else ""
 
 
 def text_of(tags: ID3, frame: str) -> str:

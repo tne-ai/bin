@@ -4,6 +4,8 @@
 
 ### Changed
 
+- `billboard-mp3-grouping.py` lookup matches the lead artist of "X & Y", "X Featuring Y" and "X, Y" (iTunes lists
+  only the lead) and retries once with title and artist swapped. A failed lookup is still not cached.
 - A chart album is "Billboard" then a number from `playlists.chart_sizes` (optionally after "Hot"), so
   "Billboard Top 40" or "Billboard 200" are not charts. It was any text before the number.
 - Docs: the entries that show "Continuous" in the Time column are not all unloaded. The Apple Music
