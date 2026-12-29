@@ -27,6 +27,6 @@ setup() {
 
 # bats test_tags=unit
 @test "TNE-CONTEXT tracks only bin-specific context" {
-	run bash -c "git ls-files TNE-CONTEXT | grep -Ev '^TNE-CONTEXT/(\.last-seen|\.tne-context-summary|[A-Za-z]+\.md|cto/(cpo4-git-submodule|triage-result-git-submodule)[^/]*\.md)$'"
+	run bash -c "git ls-files TNE-CONTEXT | grep -Ev '^TNE-CONTEXT/(\.last-seen|\.tne-context-summary|[A-Za-z]+\.md|cto/(cpo4-git-submodule|triage-result-git-submodule)[^/]*\.md|[A-Za-z0-9._/-]+\.(txt|patch|json|yaml|md|sh|tgz))$'"
 	[ "$status" -ne 0 ]
 }

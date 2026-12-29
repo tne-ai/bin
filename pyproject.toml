@@ -154,3 +154,7 @@ docstring-code-format = true
 # This only has an effect when the `docstring-code-format` setting is
 # enabled.
 docstring-code-line-length = "dynamic"
+
+[tool.ty.analysis]
+# scripts with a PEP 723 header get their packages from `uv run --script`, not from ty's environment
+allowed-unresolved-imports = ["yaml", "mutagen", "mutagen.**"]

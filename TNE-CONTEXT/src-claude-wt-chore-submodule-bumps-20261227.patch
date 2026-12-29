@@ -1,0 +1,65 @@
+diff --git a/TNE-CONTEXT/activeContext.md b/TNE-CONTEXT/activeContext.md
+index d4ff175..6a4a075 100644
+--- a/TNE-CONTEXT/activeContext.md
++++ b/TNE-CONTEXT/activeContext.md
+@@ -60,6 +60,25 @@
+ - Follow-up PR: `p-cto-dev212-report-version` prints `vX-N` plus date, with an `ls-remote` fast path
+ - Refresh the plugin cache (stale cto-dev11, Task #158)
+
++## Current Session (2026-12-20)
++
++<!-- session: src-review:32793000 -->
++
++## Focus: src review, fast-forward pull, submodule bumps via worktree
++
++**Work completed this session:**
++
++- Reviewed pending src changes (submodule pointer bumps plus one deleted file); found staged-vs-checkout mismatches on bd, compass-apps and lib, `user` checkout not a descendant of recorded 53f4c3b, and cso12 navigator naming research file vanishing.
++- Fast-forwarded src main by 5 commits and initialised extern/rumdl.
++- Unstaged the bd, compass-apps and lib pointers in src.
++- Committed 8 submodule bumps as 81015c2 on branch `chore/submodule-bumps` (worktree `.claude/worktrees/chore-submodule-bumps`); NOT pushed.
++
++**Open blockers:** src still shows ` D` for `TNE-CONTEXT/cso/cso12-tne-ai-navigator-naming-research.md` (tracked, blob 09bcc53); restores are undone within seconds and the deleter is unidentified. compass-apps has 28 dirty entries; do not run `git submodule update` over it.
++
++**Pending decisions:** whether to bump `user` (confirm 53f4c3b exists upstream first) and `app` (checkout on a feature branch; origin restored pointers in #256).
++
++**Next actions:** TaskList #1 find the cso12 deleter and add false-positive guards; #2 push `chore/submodule-bumps`, open PR, merge, then realign src; #3 fix `bin/bump-submodule-pointers.sh`. Standing rule: src stays clean, all edits via p-cto worktrees.
++
+ ## Recently Completed
+
+ - **claude:EC930BEE** (2026-06-15): (no content)
+diff --git a/TNE-CONTEXT/decisionLog.md b/TNE-CONTEXT/decisionLog.md
+index 09a94fb..dfad7df 100644
+--- a/TNE-CONTEXT/decisionLog.md
++++ b/TNE-CONTEXT/decisionLog.md
+@@ -1263,3 +1263,11 @@ evaluators when the goal is getting a CIO to say yes in 90 days.
+ **Rationale**: One reviewable, versioned store that every session and teammate loads (TaskList #77).
+ **Alternatives rejected**: Keeping both stores; mirroring memory into TNE-CONTEXT.
+ **Implications**: Existing memory files (rumdl fork wheels, stop-before-commit, design-docs-in-TNE-CONTEXT-worktree) are retired only after the user says yes. Standing rules carried over: stop before commit and show the diff plus per-gate table; design docs go in a TNE-CONTEXT worktree via p-cai1, not the scratchpad.
++
++## [2026-12-20] — Submodule bumps go through a worktree, only fast-forwards already pushed
++
++**Decision**: Bump a submodule pointer only when the checkout is a fast-forward of the recorded SHA and that SHA is on the submodule's origin remote; do it in a p-cto worktree with `git update-index --cacheinfo`, never by staging in ./src. Skip feature-branch checkouts and non-descendants with a stated reason.
++**Context**: src carried mixed staged and unstaged pointers (MM) that did not match the checkouts; `user` had diverged from its recorded SHA; `app` was on a feature branch.
++**Rationale**: A commit records the index SHA, which may never have been built or tested; the user directed that src stay clean and edits go through worktrees.
++**Alternatives rejected**: Committing the staged pointers as-is; running `git submodule update` over dirty checkouts (compass-apps has 28 dirty entries).
++**Implications**: Fix `bin/bump-submodule-pointers.sh` to enforce this (TaskList #3). Review tooling must re-check suspect deletions before reporting them (TaskList #1).
+diff --git a/TNE-CONTEXT/progress.md b/TNE-CONTEXT/progress.md
+index 8b7900a..d109d7f 100644
+--- a/TNE-CONTEXT/progress.md
++++ b/TNE-CONTEXT/progress.md
+@@ -261,3 +261,14 @@
+ ## Upcoming (2026-12-20)
+
+ #249, #231, #232, #235, #250 (retire semcomp, remove excludes), close #246 and #247, tne-plugins rumdl pre-commit hook, `dollar-math = "pandoc"` in `.rumdl.toml`.
++
++## In Flight (updated 2026-12-20, src-review session)
++
++- 81015c2 on `chore/submodule-bumps`: bin, compass-apps, demo, homebrew-tne-tap, hr, ip, lib, mktg bumped to pushed heads; unpushed, no PR yet (TaskList #2).
++- TaskList #1: find what deletes `cso12-tne-ai-navigator-naming-research.md` from src and add false-positive guards for deletion findings.
++- TaskList #3: fix `bin/bump-submodule-pointers.sh` dry-run crash and add skip-case tests.
++
++## Known Issues (2026-12-20, src-review session)
++
++- src ./ working tree: cso12 file keeps reappearing as deleted after `git restore`; cause unknown (rm-guard wrapper, watchdog or sync job suspected).
++- `user` submodule checkout 2940cf3 is not a descendant of recorded 53f4c3b.

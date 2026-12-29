@@ -44,13 +44,14 @@ rules:
   # Copy-protected or streamed kinds: Purchased/Protected (FairPlay), Apple Music downloads and
   # HLS media (a streamed .movpkg package, FairPlay-encrypted, no standalone file).
   - {name: apple-kind, kind: "apple music|protected|hls", protect: true, why: "copy protected or streamed"}
-  # A catalog entry whose file details Music has not loaded: no kind, no length, no bit rate (the Time
-  # column shows "Continuous"). It cannot be ranked, so it is never grouped or kept. delete_if_identical:
+  # An entry with no kind, no length, no bit rate (the Time column shows "Continuous"): an old matched or
+  # uploaded entry whose details are missing. Apple Music streams (.movpkg, cloud status subscription)
+  # also show "Continuous" but have a file of their own, so they are warned about, never deleted. It cannot be ranked, so it is never grouped or kept. delete_if_identical:
   # it is deleted when a playable normal track has the same name, artist and album and the entry has no
   # file of its own; otherwise it is left alone and reported as a WARN row. A copy on another album does
   # not count. 151 entries on 2026-12-27: 140 identical, 2 other album, 9 none.
   # See plans/2026-12-27-music-dedupe-unresolved-entries.md.
-  - {name: unresolved, kind: "^$", protect: true, delete_if_identical: true, why: "Music has not loaded its file details"}
+  - {name: unresolved, kind: "^$", protect: true, delete_if_identical: true, why: "no kind or length, so it cannot be ranked"}
   # A ghost is a dead entry: no file on disk and no copy in the cloud (cloud status per keeper.ghost_cloud).
   # It can never be kept, and goes whenever its group has a keeper.
   - {name: ghost, cloud: "^unknown$", local: false, rank: 4}
@@ -98,15 +99,19 @@ tiebreak:
 #   prefix  make a new playlist named prefix + name, and warn
 #   replace delete the existing playlist and make it again (the library is backed up first)
 playlists:
-  # which albums are chart snapshots: every album whose name matches (case-insensitive)
-  album_re: "^billboard.*100"
-  # a track whose Grouping tag matches album_re also counts ("Billboard Hot 100 2023" on a track whose
+  # which albums are chart snapshots: "Billboard <number>" for each number here (40, 100 or any other,
+  # a comma list), case-insensitive. Both billboard scripts read it; -a / -z override it for one run.
+  chart_sizes: "40,100"
+  # a track whose Grouping tag is also a chart name also counts ("Billboard Hot 100 2023" on a track whose
   # album is "SOS"), so it keeps its real album and is its own original. false: albums only.
   grouping_tag: true
+  # the Grouping tag billboard-mp3-grouping.py writes: {folder} is the folder holding the file, {album} the
+  # album before the fix. One spelling for every chart ("Billboard 100 2023", never "Billboard Hot 100 2023").
+  grouping: "{folder}"
   # album: one playlist per snapshot album. year: one composite per year, named year_name, from every
   # snapshot album whose name holds a year ("Billboard 100 2015-04-03" -> "Billboard 100 2015").
   group_by: year
-  year_name: "Billboard 100 {year}"
+  year_name: "Billboard {size} {year}"
   year_re: "(?:19|20)\\d\\d"
   # a tag cuts the album name at 30 characters and loses the date; then use the track year tag
   year_from_tag: true

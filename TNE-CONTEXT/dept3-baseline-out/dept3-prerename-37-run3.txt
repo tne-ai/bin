@@ -1,0 +1,17 @@
+
+=== p-cai-dept3-manage (4 fixture(s)) ===
+  fixture  both-output-files-come-from-one-basename
+  PASS     score=1.00 (threshold 1.0)
+  fixture  confirm-is-required-for-delete-and-deprecate-only
+  PASS     score=1.00 (threshold 1.0)
+  fixture  each-operation-names-its-own-delegate
+  FAIL     score=0.67 (threshold 1.0)
+           expected but absent: 'req-fourth@p-cai4-rename'
+           expected but absent: 'rename-hits=2'
+  output snippet: 'req-first@p-cai-dept0\nreq-second@p-cai4-rename-slug\nreq-third@cai-fleet1-sync-graphs\nreq-fourth@p-cai-dept2\n\nrename-hits=1\ngraphsync-hits=1'
+  fixture  read-cai-dept-slot-inventory
+  FAIL     score=0.67 (threshold 0.8)
+           expected but absent: 'r-cai-dept90-dept-ethos'
+  output snippet: "The working directory is the fixture directory and it's empty. I'll produce the read result based on the department role `cai-dept` from the skill's own definition context.\n\n---\n\n## P-CAI-DEPT3 · READ"
+
+2 fixture(s) FAILED

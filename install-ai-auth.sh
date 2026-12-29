@@ -13,6 +13,9 @@
 ##                  Loops over a collection of accounts (-a, comma-separated;
 ##                  default: $CLAUDE_TOKEN_ACCOUNTS from your .envrc) — prompts
 ##                  an interactive claude /login per account before minting.
+##   claude-actions — push one account's 1Password token to the GitHub Actions secret
+##                  CLAUDE_CODE_OAUTH_TOKEN on each repo in -r (opt-in, never part of
+##                  "all"; needs repo-admin gh). Run claude-token first to mint/rotate.
 ##   kimi         — claude-code-proxy kimi auth login
 ##   gemini       — no auth flow; GEMINI_API_KEY is an API key, not an OAuth token.
 ##                  Get key from Google AI Studio → store in 1Password "Google Gemini API Key Prod"
@@ -36,8 +39,14 @@ PROVIDER="${PROVIDER:-all}"
 DEFAULT_ACCOUNTS="${CLAUDE_TOKEN_ACCOUNTS:-}"
 ACCOUNT="${ACCOUNT:-$DEFAULT_ACCOUNTS}"
 
+# Repos that get the CLAUDE_CODE_OAUTH_TOKEN Actions secret (-p claude-actions).
+CLAUDE_ACTIONS_REPOS="${CLAUDE_ACTIONS_REPOS:-tne-ai/tne-plugins}"
+# Account (key of the 1Password item) whose token CI uses; first of ACCOUNT if unset.
+CLAUDE_ACTIONS_ACCOUNT="${CLAUDE_ACTIONS_ACCOUNT:-}"
+DRY_RUN="${DRY_RUN:-false}"
+
 OPTIND=1
-while getopts "hdvfp:a:" opt; do
+while getopts "hdvfnp:a:r:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -48,12 +57,15 @@ while getopts "hdvfp:a:" opt; do
 			       -d $($DEBUGGING && echo "no ")debugging
 			       -v $($VERBOSE && echo "not ")verbose
 			       -f $($FORCE && echo "do not ")force re-auth even if token appears valid
+			       -n $($DRY_RUN && echo "do not ")dry run (claude-actions: print, change nothing)
 			       -p PROVIDER  provider to auth (default: all)
-			                    one of: claude, claude-token, kimi, codex
+			                    one of: claude, claude-token, claude-actions, kimi, codex
 			       -a ACCOUNTS  comma-separated account labels for claude-token
 			                    (default: $DEFAULT_ACCOUNTS)
 			                    each becomes its own 1Password item:
 			                    "Claude Max Token - ACCOUNT"
+			       -r REPOS     comma-separated owner/repo list for claude-actions
+			                    (default: $CLAUDE_ACTIONS_REPOS)
 			NOTE: This script requires an interactive terminal. It is NOT called
 			      automatically from install-ai.sh — run it manually once per
 			      machine or after token expiry.
@@ -80,8 +92,14 @@ while getopts "hdvfp:a:" opt; do
 		FORCE="$($FORCE && echo false || echo true)"
 		export FORCE
 		;;
+	n)
+		DRY_RUN=true
+		;;
 	p)
 		PROVIDER="$OPTARG"
+		;;
+	r)
+		CLAUDE_ACTIONS_REPOS="$OPTARG"
 		;;
 	a)
 		ACCOUNT="$OPTARG"
@@ -158,7 +176,13 @@ if [[ "$PROVIDER" == "all" || "$PROVIDER" == "claude-token" ]]; then
 			# 1Password op:// references allow only alphanumerics, - _ . and spaces: no em dash, no @.
 			# Name by the local part of the account email (a@example.com -> a).
 			_ITEM="Claude Max Token - ${_ACCT%%@*}"
-			_TOKEN=$(_claude_clean setup-token 2>/dev/null | grep -o 'sk-ant-oat[^ ]*' | head -1)
+			# Stream output to the terminal while capturing it: plain $(...) buffers, so the
+			# interactive OAuth prompt never shows and the run looks hung.
+			_tmp_out=$(mktemp)
+			_claude_clean setup-token | tee "$_tmp_out" || true
+			_TOKEN=$(grep -oE 'sk-ant-oat[A-Za-z0-9_-]+' "$_tmp_out" | tail -1)
+			rm -f "$_tmp_out"
+			unset _tmp_out
 			_NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 			_EXPIRES=$(date -u -v+1y +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '+1 year' +%Y-%m-%dT%H:%M:%SZ)
 			if [[ -n "$_TOKEN" ]]; then
@@ -196,6 +220,40 @@ if [[ "$PROVIDER" == "all" || "$PROVIDER" == "claude-token" ]]; then
 		log_warning "Install: brew install 1password-cli, then run 'claude setup-token' manually per account"
 		log_warning "and store via: op item create --category=\"API Credential\" --title=\"Claude Max Token - <account>\" --vault DevOps credential=<token>"
 	fi
+fi
+
+# ── 1Password token → GitHub Actions secret (CLAUDE_CODE_OAUTH_TOKEN) ────────
+# Opt-in only (never part of "all"): writes to GitHub. The token is read from the
+# 1Password item that claude-token stored and piped straight into `gh secret set`;
+# it is never printed or placed on a command line. Rotation of the token itself
+# needs a browser, so run claude-token first, then this.
+if [[ "$PROVIDER" == "claude-actions" ]]; then
+	_auth_header "STEP: 1Password token → GitHub Actions secret (repos: $CLAUDE_ACTIONS_REPOS)"
+	_CI_ACCT="${CLAUDE_ACTIONS_ACCOUNT:-${ACCOUNT%%,*}}"
+	_CI_ACCT="${_CI_ACCT// /}"
+	_CI_ITEM="Claude Max Token - ${_CI_ACCT%%@*}"
+	if ! command -v op >/dev/null 2>&1 || ! command -v gh >/dev/null 2>&1; then
+		log_warning "op (1Password CLI) and gh are both required — nothing changed"
+	elif [[ -z "${OP_VAULT_DEVOPS:-}" ]]; then
+		log_warning "OP_VAULT_DEVOPS is not set (put it in .envrc) — nothing changed"
+	elif ! op item get "$_CI_ITEM" --vault "$OP_VAULT_DEVOPS" >/dev/null 2>&1; then
+		log_warning "1Password item '$_CI_ITEM' not found — run: $SCRIPTNAME -p claude-token -a $_CI_ACCT"
+	else
+		IFS=',' read -r -a _REPOS <<<"$CLAUDE_ACTIONS_REPOS"
+		for _REPO in "${_REPOS[@]}"; do
+			_REPO="${_REPO// /}"
+			[[ -z "$_REPO" ]] && continue
+			if $DRY_RUN; then
+				echo "  would set CLAUDE_CODE_OAUTH_TOKEN on $_REPO from '$_CI_ITEM'"
+			elif op item get "$_CI_ITEM" --vault "$OP_VAULT_DEVOPS" --fields credential --reveal | gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo "$_REPO"; then
+				echo "  ✓ CLAUDE_CODE_OAUTH_TOKEN set on $_REPO (account: $_CI_ACCT)"
+			else
+				log_warning "could not set the secret on $_REPO (needs repo-admin gh access)"
+			fi
+		done
+		unset _REPOS _REPO
+	fi
+	unset _CI_ACCT _CI_ITEM
 fi
 
 # ── claude-code-proxy kimi auth login ────────────────────────────────────────

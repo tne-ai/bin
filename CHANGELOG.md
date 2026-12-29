@@ -2,8 +2,19 @@
 
 ## Unreleased
 
+### Changed
+
+- Docs: the entries that show "Continuous" in the Time column are not all unloaded. The Apple Music
+  ones are downloaded `.movpkg` streams and are never deleted.
+
 ### Added
 
+- `playlists.chart_sizes` is now the one setting for which albums are charts, in both billboard scripts. It replaces
+  `playlists.album_re`, and `year_name` takes `{size}` so a Billboard 40 year never merges into the Billboard 100 one.
+- `billboard-mp3-grouping.py` takes the chart sizes from `playlists.chart_sizes` (default `40,100`, flag `-z`),
+  so "Billboard 40 ..." folders are tagged as well as "Billboard 100 ...". `-a` still takes a full regex.
+- `billboard-mp3-grouping.py` also reads and writes M4A files (the `\xa9grp` and `\xa9alb` atoms), with the
+  same backup, check, rollback and `-R` restore. FLAC and AIFF are not handled: none are on the share.
 - `apple-music-album-judge.sh` decides whether two album names are the same record: the script
   settles the clear cases and a model (`ai_ask_json`, subscription login) the ambiguous ones, with a
   cache and "different" on any doubt. `album-judge-eval.tsv` holds 20 fixture pairs that run against
@@ -12,6 +23,13 @@
   matches `album_re` ("Billboard Hot 100 2023" on a track of the album "SOS"). The track keeps its real
   album and is its own original, and the playlist and year come out as for a snapshot album.
   `playlists.grouping_tag: false` turns it off. ADR `plans/2026-12-28-billboard-grouping-tag.md`.
+- `billboard-mp3-grouping.py` writes the chart name of Billboard MP3s into Grouping and recovers the real
+  album (library rows, then the iTunes Search API), keeping the ID3v1 tag byte for byte. Dry run by
+  default, backs up the old tags, re-runnable. `-m` has Music re-read changed files
+  (`apple-music-refresh-tracks.js`) so already-imported tracks need no re-import. A file in a chart
+  folder that already has its real album only gets Grouping, from the folder name. The Grouping text is
+  config (`playlists.grouping`, default `{folder}`) and `-g` overrides it.
+  A file that cannot be read is reported `UNREADABLE` and the run goes on.
 - `apple-music-billboard-playlists.sh` makes one composite playlist per year ("Billboard 100 2015"
   from every album dated 2015) with each song once, instead of one per weekly snapshot. The grouping,
   the name and the year pattern are config in `remove-music-duplicates.yaml` under `playlists:`

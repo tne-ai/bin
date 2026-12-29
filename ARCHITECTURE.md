@@ -38,6 +38,20 @@ JXA is not plain JavaScript. Findings from live runs:
 - **Read in bulk.** One property read for all tracks is much faster than a call per track.
 - **A script never runs with stdin attached.** Pass `</dev/null`.
 
+## The music share (Deathstar)
+
+The source MP3s live on the Deathstar NAS: `smb://Deathstar/Personal` mounts at `/Volumes/Personal`,
+and the Billboard files are under `/Volumes/Personal/Personal/music/mp3/Billboard` (capital B). Set
+`MUSIC_ROOT` to that exact spelling and `MUSIC_SHARE` to the `smb://` address.
+
+macOS behaves like this on an SMB share, as it does for a Mac volume: paths ignore case only some of the
+time. A lowercase `.../mp3/billboard` can open while macOS holds the name in its cache and then fail with
+"No such file or directory", although the volume is mounted and Finder still shows the folder, because
+Finder uses the server's real spelling. On 2026-12-29 this looked like a share that went up and down and
+turned a full scan into 4,341 unreadable files. It was not a dropout. Always write the real spelling (list
+the parent folder to see it) and never rely on case-insensitive lookups for a scan. A real dropout looks
+different: the whole volume disappears from `mount` and `/Volumes`.
+
 ## remove-music-duplicates.sh
 
 Removes duplicate tracks from Apple Music on macOS. Policy is data
@@ -76,7 +90,7 @@ Music.app --JXA--> tracks --> group (name+artist+album, length) --> rank by tabl
 - **Goal.** mirror Apple's own match rules and leave no duplicates. Apple matches a song by audio fingerprint and serves its own 256 kbps AAC, but it never deletes or replaces your local file (Apple Music User Guide, cached 2026-12-27), so a matched song stays in the library twice until something removes the extra. This script removes it, keeping the copy Apple would deliver.
 - **Local-only AAC and ghost.** A local-only AAC is an AAC on this Mac whose cloud status is `unknown`: Apple has neither matched nor uploaded it, so no cloud copy exists (Music may show "Waiting"). It ranks last, so it is deleted whenever a matched, uploaded or owned copy exists, and left alone when it is the only copy. A ghost is a dead entry: no file on disk and no cloud copy. It can never be kept and is deleted whenever its group has a keeper.
 - **No longer available.** Apple retired the catalog entry, so the track is greyed out. The `delisted` rule (`delete_if_covered`) deletes it when another copy of the song plays (unlocked file, or `keeper.dead_cover_cloud`) on the same album, a leading "The" ignored. Another album only: WARN row. No copy: GONE row. Both kept. See `plans/2026-12-28-music-dedupe-delisted.md`.
-- **Unresolved entries.** An entry with no kind, length or bit rate (Time column "Continuous") cannot be ranked, so it is never grouped or kept. The `unresolved` rule has `delete_if_identical: true`: if a playable normal track has the same name, artist and album, and the entry has no file of its own, the entry is deleted like a ghost; if not, it is left alone and reported as a WARN row. A read-only scan on 2026-12-27 found 151 such entries: 140 with an identical track, 2 with a copy only on another album, 9 with no name at all. No Apple documentation covers them; forum evidence is in `plans/2026-12-27-music-dedupe-unresolved-entries.md`.
+- **Unresolved entries.** An entry with no kind, length or bit rate (Time column "Continuous") cannot be ranked, so it is never grouped or kept. The `unresolved` rule has `delete_if_identical: true`: if a playable normal track has the same name, artist and album, and the entry has no file of its own, the entry is deleted like a ghost; if not, it is left alone and reported as a WARN row. A read-only scan on 2026-12-27 found 151 such entries: 140 with an identical track, 2 with a copy only on another album, 9 with no name at all. No Apple documentation covers them; 108 of the blank-kind entries on 2026-12-28 were Apple Music `.movpkg` streams with a file of their own, which the rule never deletes. Forum evidence is in `plans/2026-12-27-music-dedupe-unresolved-entries.md`.
 - **Deletes are recoverable.** Apply mode moves each file to the Trash itself, then
   removes the library entry, so Music shows no prompt. It writes a
   `-deleted.csv` log of id, path and title beside the report.

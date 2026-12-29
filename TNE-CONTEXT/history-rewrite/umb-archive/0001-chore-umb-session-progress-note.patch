@@ -1,0 +1,22 @@
+From 60132fd23532d25d39ea2b0b39b1d7fdd2bc29ca Mon Sep 17 00:00:00 2001
+From: Rich Tong <1782087+richtong@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 11:56:17 -0800
+Subject: [PATCH] chore(umb): session progress note
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+---
+ TNE-CONTEXT/progress.md | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/TNE-CONTEXT/progress.md b/TNE-CONTEXT/progress.md
+index 20ee62f..d67be2e 100644
+--- a/TNE-CONTEXT/progress.md
++++ b/TNE-CONTEXT/progress.md
+@@ -678,3 +678,5 @@
+
+ - _(feature | 2026-12-07)_ **Consolidated 18 git-submodule-\*.sh (8 symlinks) into one git-submodule.sh <verb>**
+   Verbs: pull track push fix reset install hooks add rm. Old names removed, no shims. Refs updated in README\*, AGENTS.md, tests, git-create-repo.sh. See cto/cpo4-git-submodule-consolidate-feature-brief.md
++
++- [2026-12-08] Nord cleanup: verified NordVPN/NordLocker/NordPass casks on macOS via brew; dropped stale install-nordvpn.sh README entry. Proton `-p` branch in install-vpn.sh intentionally kept (user decision). Uncommitted.
+--
+2.98.0

@@ -1,0 +1,3 @@
+fix/shellcheck-pipefail 353c8b4bc918d29ccc928b7637c546fa316ef09b wt=/Users/rich/ws/git/src/bin/.worktree/shellcheck-pipefail dirty=0 remote=0
+feat/install-tier 92b4002538aa8dde55759b6f09a2791577f04c67 wt=/Users/rich/ws/git/src/bin/.worktree/install-tier dirty=0 remote=0
+deleted 2026-12-29: both landed on main (353c8b4 by patch; ab5a357 as 62bbd4b; 92b4002/4dff5d3 by patch; 6bfbbb6 as cb0416d). Restore: git branch <name> <tip>.
