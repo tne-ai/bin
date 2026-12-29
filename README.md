@@ -187,6 +187,7 @@ once in your `.envrc` (for example `~/ws/git/src/.envrc`):
 | `OP_ACCOUNT`                                      | `install-ai-data.sh`                                         | 1Password account                                              |
 | `OP_API_ACCOUNT_EMAIL`, `OP_EXTRA_ACCOUNT_EMAILS` | `install-1password.sh`                                       | accounts to register                                           |
 | `CLAUDE_TOKEN_ACCOUNTS`, `CLAUDE_TOKEN_ACCOUNT`   | `install-ai-auth.sh`, `start-litellm.sh`                     | Claude token account list and the one `start-litellm.sh` reads |
+| `CLAUDE_ACTIONS_REPOS`, `CLAUDE_ACTIONS_ACCOUNT`  | `install-ai-auth.sh`                                         | repos and account for `-p claude-actions` (Actions secret)     |
 | `EMAIL`, `PASSWORD`, `MAIL_TO`                    | `install-ssmtp.sh`, `install-mail.sh`                        | mail account, app password (from 1Password), test recipient    |
 | `GIT_EMAIL`, `ORG_DOMAIN`                         | `install-git-tools.sh`, `secrets-keygen.sh`, `system-run.sh` | git identity and key domain                                    |
 | `DEAD_LETTER_OFFICE`, `ARCHIVIST`                 | `delete-google-user.sh`                                      | Google Workspace hand-off accounts                             |
