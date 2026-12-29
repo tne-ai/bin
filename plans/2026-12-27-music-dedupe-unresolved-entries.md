@@ -1,6 +1,6 @@
 # ADR: Unresolved Music entries are deleted when a normal copy exists, and warned about when not
 
-Status: accepted, 2026-12-27. Not built yet: today the `unresolved` rule only protects them.
+Status: accepted 2026-12-27, built 2026-12-28 (`delete_if_identical` on the `unresolved` rule).
 
 ## Context
 
@@ -45,6 +45,8 @@ reports, not Apple guidance, so the cause is likely but not proven. Searches cac
 ## Consequences
 
 - The 140 same-album entries would be deleted. The 11 others stay and are reported each run.
+- The identical track must be playable (not greyed out, enabled) and the entry must have no
+  file of its own, or it is warned about instead of deleted. An entry with no name is warned about.
 - Deleting an entry whose details Music has not loaded is the risk. The existing keeper
   checks apply: the keeper must be in the library before and after each delete, and a
   backup comes first.
