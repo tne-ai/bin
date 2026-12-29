@@ -7,8 +7,8 @@
 ## in place of the old inline `git-crypt status` + `git-crypt unlock` blocks.
 ##
 ## Why a script (r-cai-arch167):
-##   - Locked state is read from the 10-byte git-crypt header of one sentinel file.
-##     No `git-crypt status`, which walks every file through the filter and took
+##   - Locked state is read by grepping fin/ legal/ hr/ for the git-crypt file header
+##     (any hit = locked; those dirs also hold plaintext files). No `git-crypt status`, which walks every file through the filter and took
 ##     20s+ (or hung) on a dirty repo.
 ##   - git-crypt calls run under timeout so a shell can never hang on startup.
 ##   - A key that is still an op:// reference is rejected up front (base64 -d of it
@@ -40,8 +40,8 @@ LOG="$CACHE_DIR/data-unlock.log"
 STAMP="$CACHE_DIR/data-unlock.failed"
 # Directories that .gitattributes encrypts (data classification = path, r-ciso97)
 ENCRYPTED_DIRS=(fin legal hr)
-# 00 'GITCRYPT' 00 — the header git-crypt writes at the start of every encrypted file
-MAGIC="00474954435259505400"
+# NUL 'GITCRYPT' NUL — the header git-crypt writes at the start of every encrypted file
+MAGIC_RE='^.GITCRYPT'
 
 OPTIND=1
 while getopts "hdvnf" opt; do
@@ -89,13 +89,12 @@ done
 
 # is_locked: 0 if a non-empty file under an encrypted dir still has the git-crypt header
 is_locked() {
-	local d f hex
+	local d
 	for d in "${ENCRYPTED_DIRS[@]}"; do
 		[[ -d "$DATA_DIR/$d" ]] || continue
-		f=$(find "$DATA_DIR/$d" -type f -size +10c -print -quit 2>/dev/null)
-		[[ -n "$f" ]] || continue
-		hex=$(head -c 10 "$f" 2>/dev/null | od -An -tx1 | tr -d ' \n')
-		[[ "$hex" == "$MAGIC" ]] && return 0
+		# One grep per dir, stops at the first hit. Not "first file found": these dirs also hold
+		# plaintext files (4 of 43 in hr/), which would read as unlocked. '.' is the leading NUL.
+		LC_ALL=C grep -rqaE "$MAGIC_RE" "$DATA_DIR/$d" 2>/dev/null && return 0
 	done
 	return 1
 }

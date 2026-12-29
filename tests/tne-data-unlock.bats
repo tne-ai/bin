@@ -70,6 +70,13 @@ lock_file() { printf '\0GITCRYPT\0%s' "ciphertext-bytes" >"$TNE_DATA/fin/a.bin";
 	[ "$(wc -l <"$FAKE_LOG")" -eq 2 ]
 }
 
+@test "tne-data-unlock: a plaintext file next to an encrypted one still reads as locked" {
+	printf 'plain readme text\n' >"$TNE_DATA/fin/a-readme.md"
+	printf '\0GITCRYPT\0%s' "ciphertext-bytes" >"$TNE_DATA/fin/z.bin"
+	run "$SCRIPT" -n
+	[ "$status" -eq 1 ]
+}
+
 @test "tne-data-unlock: -n reports locked without unlocking" {
 	lock_file
 	run "$SCRIPT" -n
