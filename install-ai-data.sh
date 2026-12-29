@@ -11,7 +11,7 @@
 ##   2. Initializes git-crypt default keyring if not already done
 ##   3. Exports the key and stores it in Finance vault (tne.ai account) as
 ##      "TNE Data Git Crypt Private Key" / field "key" (base64-encoded)
-##   4. Verifies the round-trip: retrieve key → unlock → git-crypt status
+##   4. Verifies the round-trip: retrieve key → unlock → tne-data-unlock.sh -n (header check)
 ##
 ## Key locations (per dot_bash_profile unlock block):
 ##   Sensitive (default keyring): op://$OP_VAULT_FINANCE/$OP_ITEM/key
@@ -168,8 +168,13 @@ else
 	exit 1
 fi
 
-ENCRYPTED_COUNT=$(git-crypt -C "$DATA_DIR" status 2>/dev/null | grep -c "^encrypted:" || true)
-echo "✅ $ENCRYPTED_COUNT files currently tracked as encrypted"
+# Header check, not `git-crypt status` (20s+ or hangs on a dirty repo)
+if TNE_DATA="$DATA_DIR" "$SCRIPT_DIR/tne-data-unlock.sh" -n; then
+	echo "✅ encrypted paths read as plaintext"
+else
+	log_error "encrypted paths still carry the git-crypt header after unlock"
+	exit 1
+fi
 
 # ── Done ──────────────────────────────────────────────────────────────────────
 cat <<-EOF
@@ -178,7 +183,7 @@ cat <<-EOF
 
 	Key stored at: op://$OP_VAULT/$OP_ITEM/key  (account: $OP_ACCOUNT)
 
-	Unlock runs automatically on login via dot_bash_profile.
+	Unlock runs automatically on login via tne-data-unlock.sh (called from dot_bash_profile, dot_zprofile, .envrc).
 	To unlock manually: source ~/.bash_profile
 
 EOF
