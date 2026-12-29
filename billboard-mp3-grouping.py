@@ -53,6 +53,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
+from mutagen import MutagenError
 from mutagen.id3 import GRP1, ID3, TALB, ID3NoHeaderError
 
 REPORT_COLUMNS = [
@@ -261,6 +262,10 @@ def plan_file(path: Path, opts: Options) -> dict[str, str]:
         tags = ID3(path)
     except ID3NoHeaderError:
         row["status"] = "NO-TAG"
+        return row
+    except (OSError, MutagenError) as err:
+        row["status"] = "UNREADABLE"
+        print(f"cannot read {path}: {err}", file=sys.stderr)
         return row
     album, grouping = text_of(tags, "TALB"), text_of(tags, "GRP1")
     row.update(title=text_of(tags, "TIT2"), artist=text_of(tags, "TPE1"), album=album)

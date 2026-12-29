@@ -145,3 +145,12 @@ make_real() {
 	run_tag -f -L "$T/lib.csv" -b "$T/bak" -o "$T/out.csv" "$T/mp3"
 	[ "$(read_tag "$T/mp3/Other/c.mp3")" = "-|Kiss|ripper stamp" ]
 }
+
+@test "billboard-mp3-grouping: an unreadable file is reported and the run goes on" {
+	chmod 000 "$T/mp3/Other/c.mp3"
+	run_tag -v -L "$T/lib.csv" -o "$T/out.csv" "$T/mp3"
+	chmod 644 "$T/mp3/Other/c.mp3"
+	[ "$status" -eq 0 ]
+	grep -q 'c.mp3.*UNREADABLE' "$T/out.csv"
+	grep -q 'Call Me Maybe.*PLAN' "$T/out.csv"
+}

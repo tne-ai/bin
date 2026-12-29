@@ -18,6 +18,7 @@
   (`apple-music-refresh-tracks.js`) so already-imported tracks need no re-import. A file in a chart
   folder that already has its real album only gets Grouping, from the folder name. The Grouping text is
   config (`playlists.grouping`, default `{folder}`) and `-g` overrides it.
+  A file that cannot be read is reported `UNREADABLE` and the run goes on.
 - `apple-music-billboard-playlists.sh` makes one composite playlist per year ("Billboard 100 2015"
   from every album dated 2015) with each song once, instead of one per weekly snapshot. The grouping,
   the name and the year pattern are config in `remove-music-duplicates.yaml` under `playlists:`
