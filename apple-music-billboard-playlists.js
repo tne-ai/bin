@@ -30,6 +30,16 @@ function bbBetter(a, b) {
 
 function bbKey(t) { return norm(t.name) + '|' + norm(t.artist); }
 
+// Is this track part of a chart snapshot, and under which name? Its album can say so ("Billboard 100
+// 2015-04-03"). With grouping_tag (the default) so can its Grouping tag, which lets a track keep its
+// real album: Grouping "Billboard Hot 100 2023" on a track whose album is "SOS". null when neither does.
+function bbChart(t, groups, pc, albumRe) {
+  var a = String(t.album || '');
+  if (albumRe.test(a)) return { name: a, viaTag: false };
+  var g = String((groups || {})[t.id] || '');
+  return pc.grouping_tag !== false && g && albumRe.test(g) ? { name: g, viaTag: true } : null;
+}
+
 // Which playlist a snapshot album belongs to. group_by album: its own. group_by year: the year in its
 // name picks one composite ("Billboard 100 2015-04-03" and "Billboard 100 2015" both go to
 // "Billboard 100 2015"). Tags cut an album name at 30 characters and drop the date ("Billboard Hot 100
@@ -43,17 +53,21 @@ function bbGroupName(album, pc, tagYear) {
 }
 
 // Plan the playlists. tracks carry _c (classify), local and ext (from scan); pos maps id to
-// [disc, track] so entries keep album order; years maps id to the year tag.
-function bbPlan(tracks, cfg, albumRe, pos, years) {
+// [disc, track] so entries keep album order; years maps id to the year tag, groups to the Grouping tag.
+// A track found through its Grouping has a real album, so it is its own original.
+function bbPlan(tracks, cfg, albumRe, pos, years, groups) {
   years = years || {};
   var originals = {}, snaps = {}, albums = {}, pc = cfg.playlists || {};
   tracks.forEach(function (t) {
     t._c = t._c || classify(t, cfg);
-    if (albumRe.test(String(t.album || ''))) {
+    var chart = bbChart(t, groups, pc, albumRe), real = !t._c.protect && eligible(t, cfg);
+    if (chart) {
+      t._chart = chart.name;
       (snaps[bbKey(t)] = snaps[bbKey(t)] || []).push(t);
-      var g = bbGroupName(String(t.album), pc, years[t.id]);
+      var g = bbGroupName(chart.name, pc, years[t.id]);
       (albums[g] = albums[g] || []).push(t);
-    } else if (!t._c.protect && eligible(t, cfg)) {
+      if (chart.viaTag && real) (originals[bbKey(t)] = originals[bbKey(t)] || []).push(t);
+    } else if (real) {
       (originals[bbKey(t)] = originals[bbKey(t)] || []).push(t);
     }
   });
@@ -68,7 +82,7 @@ function bbPlan(tracks, cfg, albumRe, pos, years) {
   var lists = Object.keys(albums).sort().map(function (name) {
     var ts = albums[name].slice().sort(function (a, b) {
       var pa = pos[a.id] || [0, 0], pb = pos[b.id] || [0, 0];
-      return (String(a.album) < String(b.album) ? -1 : String(a.album) > String(b.album) ? 1 : 0) ||
+      return (a._chart < b._chart ? -1 : a._chart > b._chart ? 1 : 0) ||
              (pa[0] - pb[0]) || (pa[1] - pb[1]) || (a.id - b.id);
     });
     var seen = {}, entries = [];   // a song is in a playlist once, even when several snapshots in it have it
@@ -119,6 +133,14 @@ function bbSelftest(cfg) {
     Object.assign({}, cfg, { playlists: { group_by: 'year' } }), /^billboard.*100/i, {}, { 8: 2016, 9: 0 });
   var tl = tagged.lists.map(function (l) { return l.name; }).sort().join('|');
   if (tl !== 'Billboard 100 2016|Billboard Hot 100') bad.push('a year-less album takes the year tag, none keeps its name: ' + tl);
+  var gcfg = Object.assign({}, cfg, { playlists: { group_by: 'year', year_name: 'Billboard 100 {year}' } });
+  var gt = [T(10, 'Espresso', 'Short n Sweet', 'MPEG audio file', 'unknown'), T(11, 'Cupid', 'Cupid Single', 'MPEG audio file', 'unknown'),
+            T(12, 'Cupid', 'Billboard 100 2023-03-04', 'MPEG audio file', 'unknown')];
+  var gp = bbPlan(gt, gcfg, /^billboard.*100/i, {}, {}, { 10: 'Billboard Hot 100 2024', 11: 'someone@example.com', 12: '' });
+  var gl = gp.lists.map(function (l) { return l.name + ':' + l.entries.map(function (e) { return e.atomic.id + e.action[0]; }).join('+'); }).join(',');
+  if (gl !== 'Billboard 100 2023:11O,Billboard 100 2024:10O') bad.push('Grouping picks the chart, the real album stays the original: ' + gl);
+  var off = bbPlan(gt, Object.assign({}, gcfg, { playlists: { group_by: 'year', grouping_tag: false } }), /^billboard.*100/i, {}, {}, { 10: 'Billboard Hot 100 2024' });
+  if (off.lists.map(function (l) { return l.name; }).join() !== 'Billboard 100 2023') bad.push('grouping_tag false ignores Grouping');
   bbCollisionSelftest(p, bad);
   return bad.length ? 'SELFTEST FAILED\n' + bad.join('\n') : 'selftest ok';
 }
@@ -212,9 +234,10 @@ function run(argv) {
   var Music = Application('Music');
   var lib = Music.libraryPlaylists.at(0);
   var scanned = scan(lib, cfg, '', '');
-  var tr = lib.tracks, ids = tr.id(), discs = tr.discNumber(), nums = tr.trackNumber(), tags = tr.year(), pos = {}, years = {};
-  ids.forEach(function (id, i) { pos[id] = [discs[i] || 0, nums[i] || 0]; years[id] = tags[i] || 0; });
-  var p = bbPlan(scanned.tracks, cfg, albumRe, pos, years);
+  var tr = lib.tracks, ids = tr.id(), discs = tr.discNumber(), nums = tr.trackNumber(), tags = tr.year(), grp = tr.grouping(),
+      pos = {}, years = {}, groups = {};
+  ids.forEach(function (id, i) { pos[id] = [discs[i] || 0, nums[i] || 0]; years[id] = tags[i] || 0; groups[id] = grp[i] || ''; });
+  var p = bbPlan(scanned.tracks, cfg, albumRe, pos, years, groups);
   $(p.rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n') + '\n')
     .writeToFileAtomicallyEncodingError(out, true, $.NSUTF8StringEncoding, null);
   var msg = scanned.tracks.length + ' tracks scanned; ' + p.lists.length + ' snapshot playlists; ' +

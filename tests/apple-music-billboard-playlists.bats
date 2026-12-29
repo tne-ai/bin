@@ -118,3 +118,9 @@ run_script() {
 	run osascript -l JavaScript "$SRC_DIR/apple-music-billboard-playlists.js" report "$T/rules.json" "" 5 "" "$SRC_DIR" prefix
 	[[ "$output" == *"report path required"* ]]
 }
+
+# bats test_tags=unit
+@test "remove-music-duplicates.yaml: playlists.grouping_tag is on, so a Grouping tag marks a chart" {
+	command -v yq >/dev/null || skip "yq not installed"
+	[ "$(yq '.playlists.grouping_tag' "$SRC_DIR/remove-music-duplicates.yaml")" = "true" ]
+}
