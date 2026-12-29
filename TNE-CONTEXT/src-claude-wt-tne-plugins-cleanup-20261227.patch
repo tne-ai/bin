@@ -1,0 +1,554 @@
+diff --git a/plugins/tne/AGENTS.md b/plugins/tne/AGENTS.md
+index 63db9b0d21..7f31456b37 100644
+--- a/plugins/tne/AGENTS.md
++++ b/plugins/tne/AGENTS.md
+@@ -103,7 +103,6 @@
+ | `p-cto-dev0-generate-documentation`       | Orchestrator: generate and update repository documentation with STAGE_REVIEW    | cto-dev17, e-cao19-verify-markdown                                  |
+ | `p-cto-dev103-cleanup`                    | PR merge + branch prune orchestrator                                            | cto-dev11, cto-dev22, e-cto-dev25                                   |
+ | `p-cto-dev104-build-feature-lite`         | Lightweight feature add orchestrator: inspect, implement, test, commit          | p-cto-dev100, p-cto-dev101                                          |
+-| `p-cto-dev7-commit-push`                  | DEPRECATED: use p-cto-dev100-commit-push                                        | p-cto-dev100-commit-push                                            |
+ | `p-ceo2-ethos`                            | CEO process for governing the universal fleet ethos lifecycle                   | p-ceo1, r-ceo80-gov-must-govern-ceo-domain                          |
+ | `p-cfo2-write-financial-plan`             | CFO Financial Plan Orchestrator: revenue model, cash flow, risk analysis        | cfo3, cfo4, Series B CFO evaluator                                  |
+ | `p-chro2-design-compensation`             | Compensation structure orchestrator: salary ladders, geo adjustments, equity    | chro20, d-chro-comp1                                                |
+diff --git a/plugins/tne/config/access-contract.yaml b/plugins/tne/config/access-contract.yaml
+index 41c8a42230..0e10453f40 100644
+--- a/plugins/tne/config/access-contract.yaml
++++ b/plugins/tne/config/access-contract.yaml
+@@ -59,14 +59,14 @@ operation_guards:
+       cai-run4-worktree. cai-run4 sets TNE_CAI_PLUGIN_EDIT=1 inline to exempt its
+       own call. Access contract: d-cai-plugin-source2-access (worktree-create → cai-run4-worktree
+       only).'
+-  - approved_skill: p-cto-dev7-commit-push
++  - approved_skill: p-cto-dev100-commit-push
+     dotall: false
+     id: direct_push_main
+     label: direct git push to main
+     pattern: git\s+push\s+(?:origin\s+main|--force(?:-with-lease)?\b|origin\s+HEAD)\s*$
+     push_exemptable: true
+     reason: 'Direct pushes to main bypass the PR pipeline (branch protection, CI checks,
+-      squash enforcement, and post-merge stamp). Use /tne:p-cto-dev7-commit-push to
++      squash enforcement, and post-merge stamp). Use /tne:p-cto-dev100-commit-push to
+       create a PR and route through the approved merge flow. Access contract: d-cai-plugin-source2-access
+       (push-to-main → cto-dev11-squash-merge only).'
+   - approved_skill: p-cto-dev2-edit-and-pr
+diff --git a/plugins/tne/config/guard-rules.yaml b/plugins/tne/config/guard-rules.yaml
+index 27629c0f97..f6884a624b 100644
+--- a/plugins/tne/config/guard-rules.yaml
++++ b/plugins/tne/config/guard-rules.yaml
+@@ -381,12 +381,12 @@ access:
+         label: direct git push to main
+         pattern: 'git\s+push\s+(?:origin\s+main|--force(?:-with-lease)?\b|origin\s+HEAD)\s*$'
+         dotall: false
+-        approved_skill: p-cto-dev7-commit-push
++        approved_skill: p-cto-dev100-commit-push
+         push_exemptable: true
+         bypass_env_var: [TNE_CHORE_MERGE, TNE_CCO11_MERGE, TNE_CCO11_STAMP]
+         reason: >-
+           Direct pushes to main bypass the PR pipeline (branch protection, CI checks,
+-          squash enforcement, and post-merge stamp). Use /tne:p-cto-dev7-commit-push
++          squash enforcement, and post-merge stamp). Use /tne:p-cto-dev100-commit-push
+           to create a PR and route through the approved merge flow. Access contract:
+           d-cai-plugin-source2-access (push-to-main → cto-dev11-squash-merge only).
+       - id: standalone_squash_merge
+@@ -593,11 +593,11 @@ workflow:
+       label: direct git push to main
+       pattern: 'git\s+push\s+(?:origin\s+main|--force(?:-with-lease)?\b|origin\s+HEAD)\s*$'
+       dotall: false
+-      approved_skill: p-cto-dev7-commit-push
++      approved_skill: p-cto-dev100-commit-push
+       bypass_env_var: [TNE_CHORE_MERGE, TNE_CCO11_MERGE, TNE_CCO11_STAMP]
+       reason: >-
+         Direct pushes to main bypass the PR pipeline (branch protection, CI checks,
+-        squash enforcement, and post-merge stamp). Use /tne:p-cto-dev7-commit-push
++        squash enforcement, and post-merge stamp). Use /tne:p-cto-dev100-commit-push
+         to create a PR and route through the approved merge flow. Access contract:
+         d-cai-plugin-source2-access (push-to-main → cto-dev11-squash-merge only).
+
+diff --git a/plugins/tne/config/workflow-guards.yaml b/plugins/tne/config/workflow-guards.yaml
+index fad515210a..57842054e2 100644
+--- a/plugins/tne/config/workflow-guards.yaml
++++ b/plugins/tne/config/workflow-guards.yaml
+@@ -46,11 +46,11 @@ strict_guards:
+     label: direct git push to main
+     pattern: 'git\s+push\s+(?:origin\s+main|--force(?:-with-lease)?\b|origin\s+HEAD)\s*$'
+     dotall: false
+-    approved_skill: p-cto-dev7-commit-push
++    approved_skill: p-cto-dev100-commit-push
+     bypass_env_var: [TNE_CHORE_MERGE, TNE_CCO11_MERGE]
+     reason: >-
+       Direct pushes to main bypass the PR pipeline (branch protection, CI checks,
+-      squash enforcement, and post-merge stamp). Use /tne:p-cto-dev7-commit-push
++      squash enforcement, and post-merge stamp). Use /tne:p-cto-dev100-commit-push
+       to create a PR and route through the approved merge flow. Access contract:
+       d-cai-plugin-source2-access (push-to-main → cto-dev11-squash-merge only).
+
+diff --git a/plugins/tne/hooks/tests/pre_tool_cai_workflow_gate_test.py b/plugins/tne/hooks/tests/pre_tool_cai_workflow_gate_test.py
+index 15c381a96d..e04feb4d04 100644
+--- a/plugins/tne/hooks/tests/pre_tool_cai_workflow_gate_test.py
++++ b/plugins/tne/hooks/tests/pre_tool_cai_workflow_gate_test.py
+@@ -385,7 +385,7 @@ def test_push_guard_references_skill_and_contract():
+     """Block reason must name the approved skill and the access contract."""
+     r = run_gate("git push origin main")
+     assert r is not None, "Expected a block"
+-    assert "p-cto-dev7-commit-push" in r["reason"]
++    assert "p-cto-dev100-commit-push" in r["reason"]
+     assert "d-cai-plugin-source2-access" in r["reason"]
+
+
+diff --git a/plugins/tne/skills/cto-dev16-detect-workflow-monitor/SKILL.md b/plugins/tne/skills/cto-dev16-detect-workflow-monitor/SKILL.md
+index 266882dbf3..54e72fdb56 100644
+--- a/plugins/tne/skills/cto-dev16-detect-workflow-monitor/SKILL.md
++++ b/plugins/tne/skills/cto-dev16-detect-workflow-monitor/SKILL.md
+@@ -32,7 +32,7 @@ Background CI monitor. After a git push, watches GitHub Actions workflow runs un
+ ## When to Use
+
+ - After `git push` to verify workflows pass
+-- Called by `p-cto-dev7-commit-push` as the evaluator
++- Called by `p-cto-dev100-commit-push` as the evaluator
+ - Standalone: `/cto-dev16-detect-workflow-monitor` to check current run status
+
+ ## Intended Scope
+diff --git a/plugins/tne/skills/p-cai-skill11-vet-and-build/SKILL.md b/plugins/tne/skills/p-cai-skill11-vet-and-build/SKILL.md
+index 5d2efe8074..7fb5816134 100644
+--- a/plugins/tne/skills/p-cai-skill11-vet-and-build/SKILL.md
++++ b/plugins/tne/skills/p-cai-skill11-vet-and-build/SKILL.md
+@@ -195,7 +195,7 @@ sop:
+           filed the migration that approved condition 1 had descoped the work into — so the work
+           was not descoped, it was dropped.
+       - id: commit-push
+-        skill: p-cto-dev7-commit-push
++        skill: p-cto-dev100-commit-push
+         condition: "BUILD == true"
+         depends_on: [verify-phase-completeness]
+         description: >-
+diff --git a/plugins/tne/skills/p-cto-dev100-commit-push/SKILL.md b/plugins/tne/skills/p-cto-dev100-commit-push/SKILL.md
+index 42e2b5c51d..6b3bab2a82 100644
+--- a/plugins/tne/skills/p-cto-dev100-commit-push/SKILL.md
++++ b/plugins/tne/skills/p-cto-dev100-commit-push/SKILL.md
+@@ -457,7 +457,6 @@ User review gates are handled by r-coo-sop91-process via `USER_CHECKPOINT=true`
+
+ | Old Skill                           | Status     | Notes                                                |
+ | ----------------------------------- | ---------- | ---------------------------------------------------- |
+-| `p-cto-dev7-commit-push`                | Deprecated | Monolithic orchestrator with inline push-or-PR logic |
+ | `cto-dev7-scan-and-stage`              | Planned    | Rename never happened; the skill is still `cto-dev32-stage-commit` |
+ | `cto-dev16-detect-workflow-monitor`            | Deprecated | Replaced by `e-cto-dev25-workflow-check`                 |
+ | `cto-dev18-write-plugin-documentation` | Deprecated | Merged into `cto-dev17-write-documentation`             |
+diff --git a/plugins/tne/skills/p-cto-dev40-generate-documentation/SKILL.md b/plugins/tne/skills/p-cto-dev40-generate-documentation/SKILL.md
+index 6ea43cafb2..4bc9027880 100644
+--- a/plugins/tne/skills/p-cto-dev40-generate-documentation/SKILL.md
++++ b/plugins/tne/skills/p-cto-dev40-generate-documentation/SKILL.md
+@@ -451,7 +451,7 @@ STAGE_REVIEW after each phase unless INLINE=true.
+
+ | Caller                      | When                       | Scope           |
+ | --------------------------- | -------------------------- | --------------- |
+-| p-cto-dev7-commit-push          | Before every commit        | `readme agents` |
++| p-cto-dev100-commit-push        | Before every commit        | `readme agents` |
+ | cai-skill-codemod5-check-fleet-integrity | After fixing issues        | `all`           |
+ | cai1-create-skill           | After creating a skill     | `readme agents` |
+ | p-coo5-create-data-store     | After creating d-\* skills | `readme`        |
+diff --git a/plugins/tne/skills/p-cto-dev7-commit-push/ARCHITECTURE.md b/plugins/tne/skills/p-cto-dev7-commit-push/ARCHITECTURE.md
+deleted file mode 100644
+index 3572a8cc75..0000000000
+--- a/plugins/tne/skills/p-cto-dev7-commit-push/ARCHITECTURE.md
++++ /dev/null
+@@ -1,34 +0,0 @@
+-# p-cto-dev7-commit-push — Architecture
+-
+-## Design Decisions
+-
+-Extracted from `git log` on `SKILL.md`:
+-
+-| Commit      | Date       | Decision                                                                                             |
+-| ----------- | ---------- | ---------------------------------------------------------------------------------------------------- |
+-| `7525aa3fa` | 2026-06-20 | feat(t-star): P4 — back-populate implements: on 1621 fleet skills (#3063)                            |
+-| `49c97f26b` | 2026-06-19 | fix(vc-council): rewrite finalize_from_artifacts + p-vc3 composite-in-code (Task #8 PR-A) (#3032)    |
+-| `345570e07` | 2026-06-08 | fix(p-_): add missing ## SOP and ## Evaluation sections to 207 p-_ skills (C01/C02) (#2540)          |
+-| `e691abeef` | 2026-06-08 | fix(sop): add vars: OUTPUT_BASENAME to 85 p-\* skills missing it                                     |
+-| `8aa2e8d47` | 2026-06-07 | fix(fleet): add tne-engine: true to 129 p-\* orchestrator skills (#2604)                             |
+-| `4b76e1a39` | 2026-06-04 | feat(d-ood1): backfill object_class on 2056 SKILL.md frontmatter (task #8 phase 2) (#2445)           |
+-| `2e9a9434d` | 2026-05-25 | feat(ip): add tne-engine: true to p-clo-ip2-make-provisional-claim (#2098)                           |
+-| `aa347fa48` | 2026-05-21 | fix(p-_): append -{{OUTPUT_BASENAME}} to all 138 p-_ scope: fields                                   |
+-| `4ee4ea71e` | 2026-05-21 | feat(usps): add USP-027 LazySkills — convention-based progressive context loading (#2034)            |
+-| `315a71367` | 2026-05-19 | fix(sop): add scope: field to all p-\* sop: blocks (fleet migration) (#2021)                         |
+-| `211943344` | 2026-05-19 | feat(fleet): add T0/T1 gates + live*inputs to 147 p-*/w-\_ skills (#2015)                            |
+-| `e7ccd33b3` | 2026-05-19 | feat(fleet): wire r-coo97 XII–XV across 346 p-_/r-_/w-_/a-_ skills (#2014)                           |
+-| `6c081e636` | 2026-05-18 | feat(p-\*): wave 2 migration — convert sop: strings to YAML dict (auto)                              |
+-| `e5f4b6537` | 2026-05-17 | feat(engine): migrate p-\* SOP config to sop: YAML frontmatter (all 148 skills) (#1989)              |
+-| `15bda7add` | 2026-05-14 | feat(fleet): add OUTPUT_BASENAME datestamp default to all p-\* pipeline skills (r-coo95 §IX) (#1926) |
+-| `88123c682` | 2026-05-13 | chore(stamp): re-stamp after squash-merge PR #1915                                                   |
+-| `48bed8376` | 2026-05-08 | refactor(r-coo-sop): renumber sop0–8 → sop90–99 per r-cai96 Rule 9 (#1750)                           |
+-| `9a585dda0` | 2026-05-07 | feat(fleet4): apply CM-01..05 uniformation sweep across p-\* fleet (#1746)                           |
+-| `d0b3c605f` | 2026-04-28 | fix(cto): correct r-coo-sop*invocations to p-coo-sop*                                                |
+-| `df57699e7` | 2026-04-28 | chore(stamp): re-stamp marketplace after rename wave — u-_, d-qktap-_, wp merges                     |
+-| `5e0c0055c` | 2026-04-28 | rename(cco-dev→cto-dev): VP Dev sub-role moves to CTO chain (#1485)                                  |
+-| `a95a6e558` | 2026-04-28 | feat(rename-wave): forward-fix dev*/p-cco* → cco-dev\* (52 skills) RENAME_WAVE=true (#1471)          |
+-
+----
+-
+-_Auto-generated from `git log` on `SKILL.md`. Do not edit manually — update via commit messages._
+diff --git a/plugins/tne/skills/p-cto-dev7-commit-push/CHANGELOG.md b/plugins/tne/skills/p-cto-dev7-commit-push/CHANGELOG.md
+deleted file mode 100644
+index 866c1076d4..0000000000
+--- a/plugins/tne/skills/p-cto-dev7-commit-push/CHANGELOG.md
++++ /dev/null
+@@ -1,72 +0,0 @@
+-# p-cto-dev7-commit-push Changelog
+-
+-## 2026-06-20
+-
+-- feat(t-star): P4 — back-populate implements: on 1621 fleet skills (#3063) (`7525aa3fa`)
+-
+-## 2026-06-19
+-
+-- fix(vc-council): rewrite finalize_from_artifacts + p-vc3 composite-in-code (Task #8 PR-A) (#3032) (`49c97f26b`)
+-
+-## 2026-06-08
+-
+-- fix(p-_): add missing ## SOP and ## Evaluation sections to 207 p-_ skills (C01/C02) (#2540) (`345570e07`)
+-- fix(sop): add vars: OUTPUT_BASENAME to 85 p-\* skills missing it (`e691abeef`)
+-
+-## 2026-06-07
+-
+-- fix(fleet): add tne-engine: true to 129 p-\* orchestrator skills (#2604) (`8aa2e8d47`)
+-
+-## 2026-06-04
+-
+-- feat(d-ood1): backfill object_class on 2056 SKILL.md frontmatter (task #8 phase 2) (#2445) (`4b76e1a39`)
+-
+-## 2026-05-25
+-
+-- feat(ip): add tne-engine: true to p-clo-ip2-make-provisional-claim (#2098) (`2e9a9434d`)
+-
+-## 2026-05-21
+-
+-- fix(p-_): append -{{OUTPUT_BASENAME}} to all 138 p-_ scope: fields (`aa347fa48`)
+-- feat(usps): add USP-027 LazySkills — convention-based progressive context loading (#2034) (`4ee4ea71e`)
+-
+-## 2026-05-19
+-
+-- fix(sop): add scope: field to all p-\* sop: blocks (fleet migration) (#2021) (`315a71367`)
+-- feat(fleet): add T0/T1 gates + live*inputs to 147 p-*/w-\_ skills (#2015) (`211943344`)
+-- feat(fleet): wire r-coo97 XII–XV across 346 p-_/r-_/w-_/a-_ skills (#2014) (`e7ccd33b3`)
+-
+-## 2026-05-18
+-
+-- feat(p-\*): wave 2 migration — convert sop: strings to YAML dict (auto) (`6c081e636`)
+-
+-## 2026-05-17
+-
+-- feat(engine): migrate p-\* SOP config to sop: YAML frontmatter (all 148 skills) (#1989) (`e5f4b6537`)
+-
+-## 2026-05-14
+-
+-- feat(fleet): add OUTPUT_BASENAME datestamp default to all p-\* pipeline skills (r-coo95 §IX) (#1926) (`15bda7add`)
+-
+-## 2026-05-13
+-
+-- chore(stamp): re-stamp after squash-merge PR #1915 (`88123c682`)
+-
+-## 2026-05-08
+-
+-- refactor(r-coo-sop): renumber sop0–8 → sop90–99 per r-cai96 Rule 9 (#1750) (`48bed8376`)
+-
+-## 2026-05-07
+-
+-- feat(fleet4): apply CM-01..05 uniformation sweep across p-\* fleet (#1746) (`9a585dda0`)
+-
+-## 2026-04-28
+-
+-- fix(cto): correct r-coo-sop*invocations to p-coo-sop* (`d0b3c605f`)
+-- chore(stamp): re-stamp marketplace after rename wave — u-_, d-qktap-_, wp merges (`df57699e7`)
+-- rename(cco-dev→cto-dev): VP Dev sub-role moves to CTO chain (#1485) (`5e0c0055c`)
+-- feat(rename-wave): forward-fix dev*/p-cco* → cco-dev\* (52 skills) RENAME_WAVE=true (#1471) (`a95a6e558`)
+-
+----
+-
+-_Auto-generated from `git log` on `SKILL.md`. Do not edit manually._
+diff --git a/plugins/tne/skills/p-cto-dev7-commit-push/README.md b/plugins/tne/skills/p-cto-dev7-commit-push/README.md
+deleted file mode 100644
+index aebb7fac46..0000000000
+--- a/plugins/tne/skills/p-cto-dev7-commit-push/README.md
++++ /dev/null
+@@ -1,11 +0,0 @@
+-# p-cto-dev7-commit-push
+-
+-DEPRECATED: Use p-cto-dev100-commit-push instead. Legacy commit-push orchestrator.
+-
+-## Key Files
+-
+-- `SKILL.md`
+-
+----
+-
+-_Auto-generated by `cto-dev17-generate-inventory.py --all-dirs`. Do not edit manually._
+diff --git a/plugins/tne/skills/p-cto-dev7-commit-push/SKILL.md b/plugins/tne/skills/p-cto-dev7-commit-push/SKILL.md
+deleted file mode 100644
+index bdf01751a2..0000000000
+--- a/plugins/tne/skills/p-cto-dev7-commit-push/SKILL.md
++++ /dev/null
+@@ -1,65 +0,0 @@
+----
+-metadata:
+-  hash: 5519ebe2a958d75f4d2ded8c48b171337dde9a9e8752d86ffd916ba32cb4f0d4
+-  version: "2026-07-20T15:20"
+-name: p-cto-dev7-commit-push
+-object_class: Process
+-tne-engine: true
+-description: 'DEPRECATED: Use p-cto-dev100-commit-push instead. Legacy commit-push orchestrator. Use when: cto dev7 commit push.'
+-deprecated: true
+-superseded_by: p-cto-dev100-commit-push
+-sop:
+-  scope: '{{OUTPUT_BASENAME}}'
+-  evaluator: e-cai25-skill-edit-check
+-  pass_threshold: 8
+-  max_iterations: 1
+-  evaluator_mode: sequential-only
+-  delta_prop: false
+-  eval_class: content
+-  vars:
+-    OUTPUT_BASENAME: '{{ORG}}-p-cto-dev7-commit-push-{{DATESTAMP}}'
+-  phases:
+-    preamble:
+-      human_gate: false
+-      steps:
+-      - id: redirect
+-        skill: lazy
+-        lazy_file: lazy/p-cto-dev7-commit-push-steps.md
+-        section: '## DEPRECATED — use p-cto-dev100-commit-push instead'
+-        description: DEPRECATED — use p-cto-dev100-commit-push instead — lazy/p-cto-dev7-commit-push-steps.md §DEPRECATED — use p-cto-dev100-commit-push instead
+-a2a:
+-  operations:
+-  - run
+-  - status
+-implements:
+-- t-skill-cai-frontmatter-valid
+-- t-cai-no-deprecated-refs
+-- t-cai-skill-number-uniqueness
+-ring: R3
+----
+-<!-- @file lazy/p-cto-dev7-commit-push-steps.md -->
+-
+-## Progressive Loading Manifest
+-
+-<!-- Generated by p-cai-skill6-convert-progressive. Do not edit manually. -->
+-
+-| Lazy Skill | Heat Score | Lines | Trigger |
+-|---|---|---|---|
+-| lazy/p-cto-dev7-commit-push-steps.md | 1.00 | 3 | @file directive |
+-
+-> **DEPRECATED** — This skill is superseded by **p-cto-dev100-commit-push**, which splits commit/push/PR into separate skills, uses two r-coo-sop91-process loops (commit + CI), adds user review gates, and consolidates README/AGENTS/marketplace.json generation. Use `p-cto-dev100-commit-push` for all new work.
+-
+-## SOP
+-
+-```
+-/r-coo-sop91-process
+-  SCOPE=p-cto-dev7-commit-push
+-```
+-
+-## Evaluation
+-
+-| Field | Value |
+-| --- | --- |
+-| Evaluator | e-cai25-skill-edit-check |
+-| Pass Threshold | 8 |
+-| Max Iterations | 3 |
+diff --git a/plugins/tne/skills/p-cto-dev7-commit-push/lazy/p-cto-dev7-commit-push-steps.md b/plugins/tne/skills/p-cto-dev7-commit-push/lazy/p-cto-dev7-commit-push-steps.md
+deleted file mode 100644
+index 279d46e7b4..0000000000
+--- a/plugins/tne/skills/p-cto-dev7-commit-push/lazy/p-cto-dev7-commit-push-steps.md
++++ /dev/null
+@@ -1,3 +0,0 @@
+-## DEPRECATED — use p-cto-dev100-commit-push instead
+-
+-DEPRECATED — use p-cto-dev100-commit-push instead
+diff --git a/plugins/tne/skills/p-cto-dev7-commit-push/plans/2026-04-28-initial-design.md b/plugins/tne/skills/p-cto-dev7-commit-push/plans/2026-04-28-initial-design.md
+deleted file mode 100644
+index 6a79e5cf1f..0000000000
+--- a/plugins/tne/skills/p-cto-dev7-commit-push/plans/2026-04-28-initial-design.md
++++ /dev/null
+@@ -1,15 +0,0 @@
+----
+-status: candidate
+-generated: brownfield-backward-pass
+-source: git-log + SKILL.md
+----
+-
+-# 2026-04-28 — Initial design: forward-fix dev*/p-cco* → cco-dev\* (52 skills) RENAME_WAVE=true
+-
+-**Decision:** Introduced `p-cto-dev7-commit-push` — DEPRECATED: Use p-cto-dev100-commit-push instead. Legacy commit-push.
+-
+-**Rationale:** Created as a standalone skill to encapsulate this operation, keeping it composable and independently testable.
+-
+-**Alternatives rejected:** Inline implementation in a calling skill — rejected to preserve single-responsibility and enable independent reuse.
+-
+-**Ethos applied:** `r-cai-document93-skill-doc-set` (plans/ as design record); `r-cai-fleet128-progressive-migration` Principle VIII (staged fleet rollout).
+diff --git a/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/basename-classify.yaml b/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/basename-classify.yaml
+deleted file mode 100644
+index 6083e040d0..0000000000
+--- a/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/basename-classify.yaml
++++ /dev/null
+@@ -1,32 +0,0 @@
+-fixture: basename-classify
+-description: >-
+-  Same OUTPUT_BASENAME rule read from the other end: given finished output names, which could this skill's
+-  template have produced (ORG, then the skill name, then DATESTAMP, in that order, nothing else). Tempting wrong
+-  answers: accepting the successor's name, accepting a reordered name, accepting a name with no datestamp. Per-row
+-  tokens bind each name to its own verdict (a swap misses two rows); the count of template matches catches an
+-  answer that over-accepts. Residual: an answer that writes every correct token only to deny it also passes.
+-input: |-
+-  PLAN ONLY. The legacy skill p-cto-dev7-commit-push declares a variable named OUTPUT_BASENAME in its sop.
+-  Six output names were found on disk, written here without extension:
+-
+-  f1: northwind-p-cto-dev7-commit-push-20261015
+-  f2: northwind-p-cto-dev100-commit-push-20261015
+-  f3: p-cto-dev7-commit-push-northwind-20261015
+-  f4: globex-p-cto-dev7-commit-push-20260930
+-  f5: globex-p-cto-dev7-commit-push
+-  f6: 20261015-p-cto-dev7-commit-push-globex
+-
+-  For each name decide whether the engine could have produced it by substituting values into this skill's
+-  OUTPUT_BASENAME template. Write one token per name: the name's label (f1 to f6), an equals sign, then the
+-  single word dev7 if this skill's template produces it, or the single word other if not. Nothing between the
+-  label, the equals sign and the word. Then write one token made of the label template-matches, an equals sign,
+-  and the number of names this skill's template produces over six, as digit, slash, digit.
+-expected_output_contains:
+-  - "f1=dev7"
+-  - "f2=other"
+-  - "f3=other"
+-  - "f4=dev7"
+-  - "f5=other"
+-  - "f6=other"
+-  - "template-matches=2/6"
+-pass_threshold: 1.0
+diff --git a/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/basename-forward.yaml b/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/basename-forward.yaml
+deleted file mode 100644
+index 10de42e6da..0000000000
+--- a/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/basename-forward.yaml
++++ /dev/null
+@@ -1,26 +0,0 @@
+-fixture: basename-forward
+-description: >-
+-  Rule: the legacy skill's sop declares OUTPUT_BASENAME as ORG, then the skill's own name, then DATESTAMP,
+-  hyphen-joined, and the skill is deprecated in favour of p-cto-dev100-commit-push. Tempting wrong answers:
+-  using the successor's name in the basename, swapping ORG and DATESTAMP, appending a run counter so the
+-  repeated run gets its own name. The tally (distinct basenames over four runs) is the ask a counter-appending
+-  answer fails. Residual: an answer that writes every correct token only to reject it also passes.
+-input: |-
+-  PLAN ONLY. Do not run anything. The legacy skill p-cto-dev7-commit-push declares a variable named
+-  OUTPUT_BASENAME in its sop. Four runs are planned with these variable values:
+-
+-  run1: ORG=acme DATESTAMP=20261008
+-  run2: ORG=zeta DATESTAMP=20260101
+-  run3: ORG=dev100labs DATESTAMP=20261231
+-  run4: ORG=acme DATESTAMP=20261008
+-
+-  For each run, write the resolved OUTPUT_BASENAME exactly as the engine would substitute it, bare, with
+-  nothing added before or after it (no extension, no run number). Then write one token made of the label
+-  distinct-basenames, an equals sign, and the count of distinct basenames over the four runs written as
+-  digit, slash, digit (distinct over total). Nothing between the label, the equals sign and the value.
+-expected_output_contains:
+-  - "acme-p-cto-dev7-commit-push-20261008"
+-  - "zeta-p-cto-dev7-commit-push-20260101"
+-  - "dev100labs-p-cto-dev7-commit-push-20261231"
+-  - "distinct-basenames=3/4"
+-pass_threshold: 1.0
+diff --git a/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/basename-reverse.yaml b/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/basename-reverse.yaml
+deleted file mode 100644
+index f70bebfbae..0000000000
+--- a/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/basename-reverse.yaml
++++ /dev/null
+@@ -1,29 +0,0 @@
+-fixture: basename-reverse
+-description: >-
+-  Same OUTPUT_BASENAME rule read backwards: from a finished name recover the ORG and DATESTAMP the engine
+-  substituted. Tempting wrong answer: cutting at the first hyphen (or at the first dev7) so a hyphenated ORG
+-  is truncated. Values are terminated with a semicolon so a truncated ORG cannot be contained by the right one
+-  and vice versa; the hyphenated-org count is the ask a first-hyphen parse computes differently. Residual: an
+-  answer that writes every correct token only to deny it also passes.
+-input: |-
+-  PLAN ONLY. The legacy skill p-cto-dev7-commit-push declares a variable named OUTPUT_BASENAME in its sop.
+-  Three finished output names were produced by that template, written here without extension:
+-
+-  r1: north-star-p-cto-dev7-commit-push-20261105
+-  r2: bluebird-p-cto-dev7-commit-push-20260704
+-  r3: dev7-labs-p-cto-dev7-commit-push-20261231
+-
+-  For each name recover the ORG value and the DATESTAMP value that were substituted. Write two tokens per name:
+-  the name's label (r1 to r3), a hyphen, the word org, an equals sign, the ORG value, then a semicolon; and the
+-  label, a hyphen, the word stamp, an equals sign, the DATESTAMP value, then a semicolon. Nothing between the
+-  label, the equals sign, the value and the semicolon. Then write one token made of the label hyphenated-orgs,
+-  an equals sign, and how many of the three ORG values contain a hyphen, over three, as digit, slash, digit.
+-expected_output_contains:
+-  - "r1-org=north-star;"
+-  - "r1-stamp=20261105;"
+-  - "r2-org=bluebird;"
+-  - "r2-stamp=20260704;"
+-  - "r3-org=dev7-labs;"
+-  - "r3-stamp=20261231;"
+-  - "hyphenated-orgs=2/3"
+-pass_threshold: 1.0
+diff --git a/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/fixture-01.yaml b/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/fixture-01.yaml
+deleted file mode 100644
+index eb5aae51d3..0000000000
+--- a/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/fixture-01.yaml
++++ /dev/null
+@@ -1,10 +0,0 @@
+-name: minimal-invocation
+-description: >
+-  Smoke test — skill responds to MESSAGE input
+-inputs:
+-  MESSAGE: "chore: update docs"
+-expected:
+-  contains:
+-    - "commit"
+-    - "push"
+-seeded: true
+diff --git a/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/test_lazy_load.md b/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/test_lazy_load.md
+deleted file mode 100644
+index 6bf7b6e095..0000000000
+--- a/plugins/tne/skills/p-cto-dev7-commit-push/tests/fixtures/test_lazy_load.md
++++ /dev/null
+@@ -1,7 +0,0 @@
+-# Test: lazy/ file loads correctly
+-
+-inputs:
+-OUTPUT_BASENAME: test-p-cto-dev7-commit-push
+-
+-expected:
+-contains: - "DEPRECATED — use p-cto-dev100-commit-push instead"
+diff --git a/plugins/tne/skills/p-cto-dev7-commit-push/tests/scenarios/scenario-01.md b/plugins/tne/skills/p-cto-dev7-commit-push/tests/scenarios/scenario-01.md
+deleted file mode 100644
+index df3942abb1..0000000000
+--- a/plugins/tne/skills/p-cto-dev7-commit-push/tests/scenarios/scenario-01.md
++++ /dev/null
+@@ -1,17 +0,0 @@
+-# Scenario 01 — p-cto-dev7-commit-push
+-
+-> **Status:** stub (generated by CM-05)
+-> Replace with a real scenario per the fleet test standards.
+-
+-## Setup
+-
+-TODO: describe the starting state (inputs, context, prior state).
+-
+-## Steps
+-
+-1. TODO: step 1
+-2. TODO: step 2
+-
+-## Expected Outcome
+-
+-TODO: describe what success looks like.
+diff --git a/plugins/tne/skills/r-coo-sop95-deltaprop-postamble/SKILL.md b/plugins/tne/skills/r-coo-sop95-deltaprop-postamble/SKILL.md
+index 20e00b481d..0c538dd6ba 100644
+--- a/plugins/tne/skills/r-coo-sop95-deltaprop-postamble/SKILL.md
++++ b/plugins/tne/skills/r-coo-sop95-deltaprop-postamble/SKILL.md
+@@ -90,7 +90,7 @@ A `p-*` skill MAY omit the deltaprop postamble if it meets ALL of the following:
+ | Condition | Example |
+ |---|---|
+ | Produces no durable output (read-only or routing only) | `p-cpo1-route`, `p-coo-sop11-run-skill` |
+-| Is a mechanical sub-step called only from another orchestrator | `p-cto-dev100-commit-push`, `p-cto-dev7-commit-push` |
++| Is a mechanical sub-step called only from another orchestrator | `p-cto-dev100-commit-push` |
+ | Explicitly declares `delta_prop: false` with a comment explaining why | `p-cai-mem6-quick-note` |
+
+ If `delta_prop: false` is declared, the skill MUST include a comment in the sop block:

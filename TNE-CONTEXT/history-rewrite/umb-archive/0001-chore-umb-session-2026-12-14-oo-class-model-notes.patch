@@ -1,0 +1,73 @@
+From ea78ac18c04f89fd10db96496b7043bd7ffb6599 Mon Sep 17 00:00:00 2001
+From: Rich Tong <1782087+richtong@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 22:34:32 -0800
+Subject: [PATCH] chore(umb): session 2026-12-14 oo-class-model notes
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+---
+ TNE-CONTEXT/activeContext.md | 14 ++++++++++++++
+ TNE-CONTEXT/decisionLog.md   |  8 ++++++++
+ TNE-CONTEXT/devPrompts.md    |  1 +
+ TNE-CONTEXT/progress.md      |  3 +++
+ 4 files changed, 26 insertions(+)
+
+diff --git a/TNE-CONTEXT/activeContext.md b/TNE-CONTEXT/activeContext.md
+index b0c8a44..373fa50 100644
+--- a/TNE-CONTEXT/activeContext.md
++++ b/TNE-CONTEXT/activeContext.md
+@@ -182,3 +182,17 @@ Completed:
+ - Merged PR #260 (dependabot urllib3 bump) and PR #264 (TNE-CONTEXT UMB sync + uv.lock regen).
+   Blockers: none outstanding.
+   Next steps: none pending from this session; repo main is clean and in sync with origin.
++
++## Current Session (2026-12-14)
++
++<!-- session: oo-class-model:22f2b63b -->
++
++**Focus:** Fleet OO model (factory → department → abstract → concrete → instance) for a darktable department; constructors optional.
++
++**Completed:**
++
++- Research cached in TNE-DATA: software-engineering/class-vs-factory-vs-instance-in-c-and-rust/overview
++- Recommendation: Python/Smalltalk runtime-class model, optional slot 0, ABC-style abstractness
++- Python demo written and run: scratchpad/fleet_oo_demo.py (abstract refusal, runtime class via slot 0, concrete without slot 0)
++
++**Open:** constructor-optional edits to r-cai-fleet111 and p-cai-dept0 (need tne-plugins checkout path); verify hierarchy vs d-cai-ood1-object-classes; final slug p-cio-photo-darktable.
+diff --git a/TNE-CONTEXT/decisionLog.md b/TNE-CONTEXT/decisionLog.md
+index b14e63f..ec4f9e0 100644
+--- a/TNE-CONTEXT/decisionLog.md
++++ b/TNE-CONTEXT/decisionLog.md
+@@ -173,3 +173,11 @@
+ **Rationale**: Upstream README verified via GitHub: native Process Tap on 14.4+, BlackHole required on 13-14.3.
+ **Alternatives rejected**: Keep eqMac (user directive); gate at 26 (would needlessly install a driver on 14.4-25).
+ **Implications**: Third-party tap needs `brew trust` (Homebrew 6); CISO tap review pending. See cpo/cpo10-systemeq-feature-brief.md
++
++## [2026-12-14] — Constructors/factories optional per department
++
++**Decision**: Slot 0 (constructor) is optional; slots 1-3 mandatory. Model fleet on Python/Smalltalk/CLOS runtime classes; do not adopt C++ mandatory constructors.
++**Context**: p-photo-darktable design; user noted constructors only matter when something sits below the class.
++**Rationale**: Fleet creates classes at runtime; Rust treats constructors as optional capability; Java named static factories suit slot 0; ABC refuses instantiation of abstract classes.
++**Alternatives rejected**: C++ mandatory/virtual-style constructors.
++**Implications**: Update r-cai-fleet111 and p-cai-dept0 (CONSTRUCTOR=auto|true|false); doctor refuses to run abstract p-photo.
+diff --git a/TNE-CONTEXT/devPrompts.md b/TNE-CONTEXT/devPrompts.md
+index 8f6abc3..b5cd010 100644
+--- a/TNE-CONTEXT/devPrompts.md
++++ b/TNE-CONTEXT/devPrompts.md
+@@ -206,3 +206,4 @@ in TNE-CONTEXT
+ - _(change | 2026-04-01)_ \*\*Requested Dependabot reba
+   [2026-11-30 13:10:00] - Model: claude-sonnet-5-5 | Prompt: Deprecate Proton install, install NordVPN/NordLocker/NordPass instead (install-vpn.sh); follow-up: update README and TNE-CONTEXT
+   [2026-12-09 16:35:00] - Model: claude-sonnet-5-5 | Prompt: Replace SoundSource/eqMac with open-source SystemEQ in install-sound.sh (no BlackHole on newer macOS); document as p-cpo feature
++  [2026-12-14 11:58:22] - Model: claude-sonnet-5-5 | Prompt: darktable p-photo department design; class/factory/instance across C++, Rust, Python, Smalltalk, CLOS, Java via p-cko1-route -> p-cko7-search; recommend language pattern for fleet
+diff --git a/TNE-CONTEXT/progress.md b/TNE-CONTEXT/progress.md
+index be0dfdc..7435389 100644
+--- a/TNE-CONTEXT/progress.md
++++ b/TNE-CONTEXT/progress.md
+@@ -681,3 +681,6 @@
+
+ - [2026-12-08] Nord cleanup: verified NordVPN/NordLocker/NordPass casks on macOS via brew; dropped stale install-nordvpn.sh README entry. Proton `-p` branch in install-vpn.sh intentionally kept (user decision). Uncommitted.
+ - [2026-12-09] install-sound.sh: SystemEQ (denzam tap, verified v1.5.0) replaces eqMac; BlackHole only on macOS <14.4; README x4 updated; brief in cpo/cpo10-systemeq-feature-brief.md. Uncommitted.
++
++- **2026-12-14** Researched OO class/factory/instance across 6 languages (p-cko1 -> p-cko7); cached to TNE-DATA software-engineering/class-vs-factory-vs-instance-in-c-and-rust/overview. Recommendation: Python/Smalltalk/CLOS runtime-class model with optional constructor (Rust Default-style), named static factory (Java), ABC-style declared abstractness.
++- 2026-12-14: Wrote and ran Python demo of fleet OO model (fleet_oo_demo.py, scratchpad).
+--
+2.98.0
