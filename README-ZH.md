@@ -201,9 +201,9 @@ pkill -f 'op completion zsh'
 
 下载 AMD 核心数学库(ACML)。
 
-### `exif-copy.sh`
+### `exif-copy-from-raw.sh`
 
-在图像文件之间复制 EXIF 元数据。
+将匹配的 RAW 文件中的 EXIF、GPS 和拍摄日期恢复到 darktable 导出的图像 (HEIC、HEIF、AVIF、JXL) 上。报告没有 RAW 或没有 GPS 的导出文件。
 
 ### `find-broken-symlinks.sh`
 
