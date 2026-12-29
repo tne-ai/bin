@@ -3,7 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["mutagen", "pyyaml"]
 # ///
-"""Put the chart name of Billboard MP3s into Grouping and recover the real album.
+"""Put the chart name of Billboard MP3 and M4A files into Grouping, fix the album.
 
 A chart snapshot MP3 has Album "Billboard 100 2012" and so hides the album the
 song came from. For every MP3 under ROOT whose Album matches the chart regex
@@ -13,6 +13,9 @@ this plans two tag edits:
   * Album gets the real album, found in the library CSV of
     apple-music-billboard-playlists.sh (ORIGINAL rows) or by the public iTunes
     Search API (only title and artist are sent).
+
+An M4A file (MP4 tags: Grouping is the ©grp atom, Album ©alb) is handled the
+same way; its old tags are saved as JSON under -b.
 
 A file whose folder matches the chart regex but whose Album is already the real
 one only gets Grouping (source FOLDER). The Grouping text is playlists.grouping
@@ -55,6 +58,7 @@ from pathlib import Path
 import yaml
 from mutagen import MutagenError
 from mutagen.id3 import GRP1, ID3, TALB, ID3NoHeaderError
+from mutagen.mp4 import MP4
 
 REPORT_COLUMNS = [
     "file",
@@ -71,6 +75,14 @@ RULES = HERE / "remove-music-duplicates.yaml"
 REFRESH_JS = HERE / "apple-music-refresh-tracks.js"
 DEFAULT_ALBUM_RE = r"^billboard.*100"
 DEFAULT_GROUPING = "{folder}"
+AUDIO_SUFFIXES = (".mp3", ".m4a")
+M4A_ATOMS = {
+    "title": "\xa9nam",
+    "artist": "\xa9ART",
+    "album": "\xa9alb",
+    "grouping": "\xa9grp",
+}
+M4A_BACKUP = ".mp4tags"
 ID3V1_SIZE = 128
 ID3V2_HEADER = 10
 ID3V24 = 4
@@ -134,8 +146,79 @@ def split_blocks(path: Path) -> tuple[bytes, bytes, bytes]:
     return data[:head], data[head : len(data) - len(v1)], v1
 
 
+def is_m4a(path: Path) -> bool:
+    """Return True for an MP4 audio file, whose tags are atoms and not ID3."""
+    return path.suffix.lower() == ".m4a"
+
+
+def read_tags(path: Path) -> tuple[str, str, str, str]:
+    """Return (title, artist, album, grouping) of an MP3 or M4A file.
+
+    Raises ID3NoHeaderError when the file has no tag at all.
+    """
+    if is_m4a(path):
+        atoms = MP4(path).tags
+        if atoms is None:
+            raise ID3NoHeaderError(str(path))
+        title, artist, album, grouping = (
+            str(atoms[a][0]) if atoms.get(a) else ""
+            for a in (
+                M4A_ATOMS["title"],
+                M4A_ATOMS["artist"],
+                M4A_ATOMS["album"],
+                M4A_ATOMS["grouping"],
+            )
+        )
+        return title, artist, album, grouping
+    tags = ID3(path)
+    return (
+        text_of(tags, "TIT2"),
+        text_of(tags, "TPE1"),
+        text_of(tags, "TALB"),
+        text_of(tags, "GRP1"),
+    )
+
+
+def save_m4a_backup(path: Path, opts: Options) -> None:
+    """Save the old album and grouping atoms of an M4A file as JSON."""
+    atoms = MP4(path).tags or {}
+    old = {a: [str(v) for v in atoms.get(a, [])] for a in M4A_ATOMS.values()}
+    target = opts.backup / path.relative_to(opts.root)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.with_name(target.name + M4A_BACKUP).write_text(json.dumps(old))
+
+
+def restore_m4a(path: Path, root: Path, backup: Path) -> None:
+    """Put the saved album and grouping atoms back on an M4A file."""
+    saved = backup / path.relative_to(root)
+    old = json.loads(saved.with_name(saved.name + M4A_BACKUP).read_text())
+    mp4 = MP4(path)
+    if mp4.tags is None:
+        mp4.add_tags()
+    for atom in (M4A_ATOMS["album"], M4A_ATOMS["grouping"]):
+        if old.get(atom):
+            mp4.tags[atom] = old[atom]
+        else:
+            mp4.tags.pop(atom, None)
+    mp4.save()
+
+
+def write_m4a(path: Path, chart: str, album: str) -> None:
+    """Write Grouping and Album atoms of an M4A file."""
+    mp4 = MP4(path)
+    if mp4.tags is None:
+        mp4.add_tags()
+    mp4.tags[M4A_ATOMS["grouping"]] = [chart]
+    if album:
+        mp4.tags[M4A_ATOMS["album"]] = [album]
+    mp4.save()
+
+
 def save_backup(path: Path, opts: Options) -> None:
     """Save the old ID3v2 and ID3v1 blocks of a file under the backup folder."""
+    if is_m4a(path):
+        save_m4a_backup(path, opts)
+        return
     v2, _, v1 = split_blocks(path)
     target = opts.backup / path.relative_to(opts.root)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -145,6 +228,9 @@ def save_backup(path: Path, opts: Options) -> None:
 
 def restore_file(path: Path, root: Path, backup: Path) -> None:
     """Put the saved ID3v2 and ID3v1 blocks back around the file's audio."""
+    if is_m4a(path):
+        restore_m4a(path, root, backup)
+        return
     saved = backup / path.relative_to(root)
     v2 = saved.with_name(saved.name + ".id3v2").read_bytes()
     v1 = saved.with_name(saved.name + ".id3v1").read_bytes()
@@ -230,6 +316,9 @@ def encoding_for(text: str, version: int) -> int:
 
 def write_tags(path: Path, chart: str, album: str) -> None:
     """Write Grouping and Album, keeping the ID3v2 version and the ID3v1 bytes."""
+    if is_m4a(path):
+        write_m4a(path, chart, album)
+        return
     v1 = split_blocks(path)[2]
     tags = ID3(path)
     version = max(tags.version[1], 3)
@@ -246,6 +335,9 @@ def write_tags(path: Path, chart: str, album: str) -> None:
 
 def verify(path: Path, chart: str, album: str, v1: bytes) -> bool:
     """Read the file back: Grouping, Album and the ID3v1 bytes must be as planned."""
+    if is_m4a(path):
+        _, _, now_album, now_chart = read_tags(path)
+        return now_chart == chart and (not album or now_album == album)
     tags = ID3(path)
     return (
         text_of(tags, "GRP1") == chart
@@ -259,7 +351,7 @@ def plan_file(path: Path, opts: Options) -> dict[str, str]:
     row = dict.fromkeys(REPORT_COLUMNS, "")
     row["file"] = str(path)
     try:
-        tags = ID3(path)
+        title, artist, album, grouping = read_tags(path)
     except ID3NoHeaderError:
         row["status"] = "NO-TAG"
         return row
@@ -267,8 +359,7 @@ def plan_file(path: Path, opts: Options) -> dict[str, str]:
         row["status"] = "UNREADABLE"
         print(f"cannot read {path}: {err}", file=sys.stderr)
         return row
-    album, grouping = text_of(tags, "TALB"), text_of(tags, "GRP1")
-    row.update(title=text_of(tags, "TIT2"), artist=text_of(tags, "TPE1"), album=album)
+    row.update(title=title, artist=artist, album=album)
     folder = path.parent.name
     if not (opts.album_re.search(album) or opts.album_re.search(folder)):
         row["status"] = "SKIP"
@@ -293,7 +384,7 @@ def plan_file(path: Path, opts: Options) -> dict[str, str]:
 
 def apply_row(path: Path, row: dict[str, str], opts: Options) -> bool:
     """Write one planned file, check it, and roll it back if the check fails."""
-    v1 = split_blocks(path)[2]
+    v1 = b"" if is_m4a(path) else split_blocks(path)[2]
     save_backup(path, opts)
     try:
         write_tags(path, row["grouping_new"], row["album_new"])
@@ -313,7 +404,7 @@ def run(opts: Options) -> int:
     files = sorted(
         p
         for p in opts.root.rglob("*")
-        if p.suffix.lower() == ".mp3" and not p.name.startswith(".")
+        if p.suffix.lower() in AUDIO_SUFFIXES and not p.name.startswith(".")
     )
     if opts.report == "-":
         out = sys.stdout
@@ -338,7 +429,7 @@ def run(opts: Options) -> int:
                 print(f"{number}/{len(files)} files", file=sys.stderr)
     summary = ", ".join(f"{k} {v}" for k, v in sorted(counts.items()))
     print(
-        f"{len(files)} MP3 files under {opts.root}: {summary or 'none'}",
+        f"{len(files)} MP3/M4A files under {opts.root}: {summary or 'none'}",
         file=sys.stderr,
     )
     if opts.apply:
@@ -351,7 +442,8 @@ def run(opts: Options) -> int:
 def restore(root: Path, backup: Path) -> int:
     """Put back every file's old tags from a backup folder."""
     done = 0
-    for saved in sorted(backup.rglob("*.id3v2")):
+    saved_tags = [*backup.rglob("*.id3v2"), *backup.rglob(f"*{M4A_BACKUP}")]
+    for saved in sorted(saved_tags):
         path = root / saved.relative_to(backup).with_suffix("")
         if path.exists():
             restore_file(path, root, backup)

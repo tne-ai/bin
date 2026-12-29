@@ -9,6 +9,8 @@
 
 ### Added
 
+- `billboard-mp3-grouping.py` also reads and writes M4A files (the `\xa9grp` and `\xa9alb` atoms), with the
+  same backup, check, rollback and `-R` restore. FLAC and AIFF are not handled: none are on the share.
 - `apple-music-album-judge.sh` decides whether two album names are the same record: the script
   settles the clear cases and a model (`ai_ask_json`, subscription login) the ambiguous ones, with a
   cache and "different" on any doubt. `album-judge-eval.tsv` holds 20 fixture pairs that run against
