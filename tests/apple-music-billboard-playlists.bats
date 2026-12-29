@@ -105,3 +105,16 @@ run_script() {
 	run ! grep -qE " (skip|prefix|replace)\$" "$STUB_LOG"
 	grep -q "^  on_collision: skip" "$SRC_DIR/remove-music-duplicates.yaml"
 }
+
+# bats test_tags=unit
+@test "apple-music-billboard-playlists.js: reads the collision mode from its seventh argument" {
+	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
+	command -v yq >/dev/null || skip "yq not installed"
+	yq -o=json "$SRC_DIR/remove-music-duplicates.yaml" >"$T/rules.json"
+	# the wrapper passes: mode rules csv limit pattern dir collide. A bad mode in that slot must be refused
+	# before Music is touched; a good one gets past the check (and stops at the missing report path).
+	run osascript -l JavaScript "$SRC_DIR/apple-music-billboard-playlists.js" report "$T/rules.json" "" 5 "" "$SRC_DIR" clobber
+	[[ "$output" == *"collision mode must be"* ]]
+	run osascript -l JavaScript "$SRC_DIR/apple-music-billboard-playlists.js" report "$T/rules.json" "" 5 "" "$SRC_DIR" prefix
+	[[ "$output" == *"report path required"* ]]
+}

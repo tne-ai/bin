@@ -172,6 +172,9 @@ function run(argv) {
   loadMusicHelpers(argv[5] || '.');
   var cfg = loadConfig(argv[1]);
   if (mode === 'selftest') return bbSelftest(cfg);
+  // argv: mode rules csv limit pattern dir collide. Checked before Music is touched.
+  var pc = cfg.playlists || {}, collide = argv[6] || pc.on_collision || 'skip';
+  if (['skip', 'prefix', 'replace'].indexOf(collide) < 0) return 'collision mode must be skip, prefix or replace, got ' + collide;
   var out = argv[2];
   if (!out) return 'report path required';
   var limit = parseInt(argv[3] || '5', 10);
@@ -188,8 +191,6 @@ function run(argv) {
   var msg = scanned.tracks.length + ' tracks scanned; ' + p.lists.length + ' snapshot playlists; ' +
             (p.rows.length - 1) + ' entries: ' + p.original + ' point at an original, ' + p.atomic +
             ' are the atomic copy, ' + p.shared + ' share one in another snapshot (redundant once playlists exist)';
-  var pc = cfg.playlists || {}, collide = argv[7] || pc.on_collision || 'skip';
-  if (['skip', 'prefix', 'replace'].indexOf(collide) < 0) return 'collision mode must be skip, prefix or replace, got ' + collide;
   if (mode === 'apply') msg += '\n' + bbApply(Music, lib, p, limit, collide, pc.prefix || 'Atomic ');
   return msg;
 }
