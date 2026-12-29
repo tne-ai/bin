@@ -92,3 +92,11 @@ tiebreak:
   - {field: bitRate, order: desc}
   - {field: plays, order: desc}
   - {field: added, order: asc}
+
+# apple-music-billboard-playlists.sh: what to do when a playlist of the same name already exists.
+#   skip    leave it alone and warn (default)
+#   prefix  make a new playlist named prefix + name, and warn
+#   replace delete the existing playlist and make it again (the library is backed up first)
+playlists:
+  on_collision: skip
+  prefix: "Atomic "

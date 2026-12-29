@@ -83,8 +83,25 @@ run_script() {
 @test "apple-music-billboard-playlists.js: makes a playlist with make, which Music accepts" {
 	# Music rejects userPlaylists.push(UserPlaylist(...)) with "Can't convert types" (-1700); the stubbed
 	# tests cannot see that, so it is pinned here. Checked live on 2026-12-28 with a throwaway playlist.
-	run grep -nE 'userPlaylists\.push|UserPlaylist\(' "$SRC_DIR/apple-music-billboard-playlists.js"
+	run bash -c "grep -vE '^[[:space:]]*//' '$SRC_DIR/apple-music-billboard-playlists.js' | grep -E 'userPlaylists\\.push|UserPlaylist\\('"
 	[ "$status" -eq 1 ]
 	run grep -nE "make\(\{ new: 'playlist'" "$SRC_DIR/apple-music-billboard-playlists.js"
 	[ "$status" -eq 0 ]
+}
+
+# bats test_tags=unit
+@test "apple-music-billboard-playlists: -c reaches the script and a bad mode is refused" {
+	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
+	run_script -f -c prefix -o "$T/r.csv"
+	grep -q " prefix\$" "$STUB_LOG"
+	run_script -c clobber
+	[ "$status" -ne 0 ]
+}
+
+# bats test_tags=unit
+@test "apple-music-billboard-playlists: without -c the yaml decides, so no mode is passed" {
+	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only"
+	run_script -f -o "$T/r.csv"
+	run ! grep -qE " (skip|prefix|replace)\$" "$STUB_LOG"
+	grep -q "^  on_collision: skip" "$SRC_DIR/remove-music-duplicates.yaml"
 }

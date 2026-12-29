@@ -4,6 +4,11 @@
 
 ### Added
 
+- `apple-music-billboard-playlists.sh -c skip|prefix|replace`: what to do when a playlist of the
+  same name exists. The default stays skip, now with a warning that says whether it is smart or
+  plain and how many tracks it has; `prefix` makes `prefix + name`; `replace` deletes that
+  playlist and remakes it. The default and the prefix are in `remove-music-duplicates.yaml`
+  under `playlists:`.
 - `apple-music-billboard-playlists.sh`: turn Billboard chart-snapshot albums into playlists, one per
   snapshot. Every entry points at one atomic track per song: the original (same name and
   artist, on another album, not protected, playable, using the rules in
