@@ -32,22 +32,26 @@ function bbKey(t) { return norm(t.name) + '|' + norm(t.artist); }
 
 // Which playlist a snapshot album belongs to. group_by album: its own. group_by year: the year in its
 // name picks one composite ("Billboard 100 2015-04-03" and "Billboard 100 2015" both go to
-// "Billboard 100 2015"); an album with no year keeps its own playlist. All of it is config.
-function bbGroupName(album, pc) {
+// "Billboard 100 2015"). Tags cut an album name at 30 characters and drop the date ("Billboard Hot 100
+// Singles Char"), so with year_from_tag the track's year tag is the fallback. With neither, the album
+// keeps its own playlist. All of it is config.
+function bbGroupName(album, pc, tagYear) {
   if ((pc.group_by || 'album') !== 'year') return album;
   var m = new RegExp(pc.year_re || '(?:19|20)\\d\\d').exec(album);
-  return m ? (pc.year_name || 'Billboard 100 {year}').replace('{year}', m[0]) : album;
+  var y = m ? m[0] : (pc.year_from_tag !== false && tagYear > 0 ? String(tagYear) : '');
+  return y ? (pc.year_name || 'Billboard 100 {year}').replace('{year}', y) : album;
 }
 
 // Plan the playlists. tracks carry _c (classify), local and ext (from scan); pos maps id to
-// [disc, track] so entries keep album order.
-function bbPlan(tracks, cfg, albumRe, pos) {
+// [disc, track] so entries keep album order; years maps id to the year tag.
+function bbPlan(tracks, cfg, albumRe, pos, years) {
+  years = years || {};
   var originals = {}, snaps = {}, albums = {}, pc = cfg.playlists || {};
   tracks.forEach(function (t) {
     t._c = t._c || classify(t, cfg);
     if (albumRe.test(String(t.album || ''))) {
       (snaps[bbKey(t)] = snaps[bbKey(t)] || []).push(t);
-      var g = bbGroupName(String(t.album), pc);
+      var g = bbGroupName(String(t.album), pc, years[t.id]);
       (albums[g] = albums[g] || []).push(t);
     } else if (!t._c.protect && eligible(t, cfg)) {
       (originals[bbKey(t)] = originals[bbKey(t)] || []).push(t);
@@ -111,6 +115,10 @@ function bbSelftest(cfg) {
   if (y.rows.length !== 6) bad.push('every snapshot track still has a row: ' + (y.rows.length - 1));
   var odd = bbPlan([T(7, 'X', 'Billboard Top Hits', 'MPEG audio file', 'unknown')], Object.assign({}, cfg, { playlists: { group_by: 'year' } }), /^billboard/i, {});
   if (odd.lists[0].name !== 'Billboard Top Hits') bad.push('an album with no year keeps its own playlist: ' + odd.lists[0].name);
+  var tagged = bbPlan([T(8, 'Y', 'Billboard Hot 100 Singles Char', 'MPEG audio file', 'unknown'), T(9, 'Z', 'Billboard Hot 100', 'MPEG audio file', 'unknown')],
+    Object.assign({}, cfg, { playlists: { group_by: 'year' } }), /^billboard.*100/i, {}, { 8: 2016, 9: 0 });
+  var tl = tagged.lists.map(function (l) { return l.name; }).sort().join('|');
+  if (tl !== 'Billboard 100 2016|Billboard Hot 100') bad.push('a year-less album takes the year tag, none keeps its name: ' + tl);
   bbCollisionSelftest(p, bad);
   return bad.length ? 'SELFTEST FAILED\n' + bad.join('\n') : 'selftest ok';
 }
@@ -199,14 +207,14 @@ function run(argv) {
   var out = argv[2];
   if (!out) return 'report path required';
   var limit = parseInt(argv[3] || '5', 10);
-  var albumRe = new RegExp(argv[4] || '^billboard', 'i');
+  var albumRe = new RegExp(argv[4] || (cfg.playlists || {}).album_re || '^billboard.*100', 'i');
 
   var Music = Application('Music');
   var lib = Music.libraryPlaylists.at(0);
   var scanned = scan(lib, cfg, '', '');
-  var tr = lib.tracks, ids = tr.id(), discs = tr.discNumber(), nums = tr.trackNumber(), pos = {};
-  ids.forEach(function (id, i) { pos[id] = [discs[i] || 0, nums[i] || 0]; });
-  var p = bbPlan(scanned.tracks, cfg, albumRe, pos);
+  var tr = lib.tracks, ids = tr.id(), discs = tr.discNumber(), nums = tr.trackNumber(), tags = tr.year(), pos = {}, years = {};
+  ids.forEach(function (id, i) { pos[id] = [discs[i] || 0, nums[i] || 0]; years[id] = tags[i] || 0; });
+  var p = bbPlan(scanned.tracks, cfg, albumRe, pos, years);
   $(p.rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n') + '\n')
     .writeToFileAtomicallyEncodingError(out, true, $.NSUTF8StringEncoding, null);
   var msg = scanned.tracks.length + ' tracks scanned; ' + p.lists.length + ' snapshot playlists; ' +
