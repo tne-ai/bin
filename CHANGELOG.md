@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- Docs: the entries that show "Continuous" in the Time column are not all unloaded. The Apple Music
+  ones are downloaded `.movpkg` streams and are never deleted.
+
 ### Added
 
 - `apple-music-album-judge.sh` decides whether two album names are the same record: the script
