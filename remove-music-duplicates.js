@@ -31,6 +31,7 @@ function loadConfig(path) {
 
 // first rule whose patterns all match; a config with no catch-all protects the rest.
 // delete_if_identical: a protected track that is still deleted when an identical normal track exists (see plan)
+// delete_if_covered: a protected dead entry (Apple no longer serves it) that is deleted when another copy of the song plays
 function classify(t, cfg) {
   for (var i = 0; i < cfg.rules.length; i++) {
     var r = cfg.rules[i];
@@ -38,10 +39,10 @@ function classify(t, cfg) {
     if (r._cloud && !r._cloud.test(String(t.cloud || ''))) continue;
     if (r.local !== undefined && t.local !== r.local) continue;   // local: false matches only a track known to have no file
     return { protect: !!r.protect, rank: r.rank === undefined ? 9 : r.rank, cls: r.name, why: r.why || '',
-             ifIdentical: !!r.delete_if_identical };
+             ifIdentical: !!r.delete_if_identical, ifCovered: !!r.delete_if_covered };
   }
   // no rule matched: never touched, but reported so the table can be extended
-  return { protect: true, rank: 9, cls: UNMATCHED, why: 'no rule matches this kind and cloud status', ifIdentical: false };
+  return { protect: true, rank: 9, cls: UNMATCHED, why: 'no rule matches this kind and cloud status', ifIdentical: false, ifCovered: false };
 }
 
 var UNMATCHED = 'UNMATCHED';
@@ -112,17 +113,25 @@ function ghost(t, cfg) {
 }
 
 function groupKey(t) { return norm(t.name) + '|' + norm(t.artist) + '|' + norm(t.album); }
+function songKey(t) { return norm(t.name) + '|' + norm(t.artist); }
+// the album as a person reads it: "The Joshua Tree" and "Joshua Tree" are one record
+function albumKey(t) { return norm(t.album).replace(/^the /, ''); }
 
 // the tracks that sit in a possible duplicate group: the only ones worth a file lookup
 function candidates(tracks, cfg) {
-  var groups = {}, pending = {}, out = [];
+  var groups = {}, pending = {}, dead = {}, out = [];
   tracks.forEach(function (t) {
     t._c = classify(t, cfg);
+    if (t._c.ifCovered) dead[songKey(t)] = true;
     if (identicalOnly(t)) { pending[groupKey(t)] = true; out.push(t); return; }   // its own file lookup too
     if (t._c.protect) return;
     (groups[groupKey(t)] = groups[groupKey(t)] || []).push(t);
   });
   Object.keys(groups).forEach(function (k) { if (groups[k].length > 1 || pending[k]) out = out.concat(groups[k]); });
+  // a dead entry and every other copy of its song need a file lookup, whatever album they are on
+  var seen = {};
+  out.forEach(function (t) { seen[t.id] = true; });
+  tracks.forEach(function (t) { if (!seen[t.id] && dead[songKey(t)]) { seen[t.id] = true; out.push(t); } });
   return out;
 }
 
@@ -132,16 +141,17 @@ function identicalOnly(t) { return t._c.protect && t._c.ifIdentical && norm(t.na
 // tracks: [{id,name,artist,album,duration,bitRate,plays,added,kind,cloud,local,ext}]
 // -> {rows: [header, ...], losers: [id, ...], groups: [[track, ...], ...]}
 function plan(tracks, cfg) {
-  var groups = {}, unresolved = [];
+  var groups = {}, unresolved = [], delisted = [];
   tracks.forEach(function (t) {
     t._c = classify(t, cfg);
     if (t._c.protect && t._c.ifIdentical) unresolved.push(t);
+    if (t._c.ifCovered) delisted.push(t);
     if (t._c.protect) return;
     (groups[groupKey(t)] = groups[groupKey(t)] || []).push(t);
   });
 
   var rows = [['action', 'class', 'cloud', 'kind', 'local', 'ext', 'name', 'artist', 'album',
-               'duration', 'bitrate', 'plays', 'added', 'id', 'group']];
+               'duration', 'bitrate', 'plays', 'added', 'id', 'group', 'note']];
   var losers = [], keeperOf = {}, found = [];
   Object.keys(groups).forEach(function (k) {
     var g = groups[k];
@@ -169,48 +179,100 @@ function plan(tracks, cfg) {
       c.forEach(function (t) {
         var added = t.added ? new Date(t.added).toISOString().slice(0, 10) : '';
         rows.push([t._a, t._c.cls, t.cloud, t.kind, t.local ? 'yes' : 'no', t.ext || '', t.name,
-                   t.artist, t.album, Math.round(t.duration), t.bitRate, t.plays, added, t.id, gi]);
+                   t.artist, t.album, Math.round(t.duration), t.bitRate, t.plays, added, t.id, gi, '']);
       });
     });
   });
-  var warnings = planUnresolved(unresolved, groups, cfg, rows, losers, keeperOf, found);
-  return { rows: rows, losers: losers, keeperOf: keeperOf, groups: found, warnings: warnings, unmatched: unmatchedPairs(tracks, cfg) };
+  var ctx = rowWriter(rows, losers, keeperOf, found);
+  var warnings = planUnresolved(unresolved, groups, cfg, ctx);
+  var dead = planDelisted(delisted, tracks, cfg, ctx);
+  return { rows: rows, losers: losers, keeperOf: keeperOf, groups: found, warnings: warnings, dead: dead,
+           unmatched: unmatchedPairs(tracks, cfg) };
+}
+
+// the CSV rows and the delete list that the special-case plans below add to
+function rowWriter(rows, losers, keeperOf, found) {
+  var listed = {};
+  rows.slice(1).forEach(function (r) { listed[r[13]] = true; });
+  return {
+    losers: losers, keeperOf: keeperOf, found: found, listed: listed,
+    row: function (t, action, gi, note) {
+      var added = t.added ? new Date(t.added).toISOString().slice(0, 10) : '';
+      rows.push([action, t._c.cls, t.cloud, t.kind, t.local ? 'yes' : 'no', t.ext || '', t.name, t.artist, t.album,
+                 Math.round(t.duration), t.bitRate, t.plays, added, t.id, gi, note || '']);
+      listed[t.id] = true;
+    },
+    // a group of one keeper and the entries deleted for it
+    group: function (keeper, dups, action) {
+      var ctx = this;
+      keeper._a = keeper._a || 'KEEP';
+      ctx.found.push([keeper].concat(dups));
+      var gi = ctx.found.length;
+      if (!ctx.listed[keeper.id]) ctx.row(keeper, 'KEEP', gi);
+      dups.forEach(function (t) { t._a = 'DELETE'; ctx.losers.push(t.id); ctx.keeperOf[t.id] = keeper; ctx.row(t, action, gi); });
+    }
+  };
 }
 
 // An unresolved entry (Music has not loaded its details) is deleted when a normal, playable track has the
 // same name, artist and album, and the entry has no file of its own. Otherwise it is left alone and
 // reported as a WARN row. Returns the warnings. plans/2026-12-27-music-dedupe-unresolved-entries.md
-function planUnresolved(unresolved, groups, cfg, rows, losers, keeperOf, found) {
-  var byKey = {}, warnings = [], listed = {};
-  rows.slice(1).forEach(function (r) { listed[r[13]] = true; });
-  function row(t, action, gi) {
-    var added = t.added ? new Date(t.added).toISOString().slice(0, 10) : '';
-    rows.push([action, t._c.cls, t.cloud, t.kind, t.local ? 'yes' : 'no', t.ext || '', t.name, t.artist, t.album,
-               Math.round(t.duration), t.bitRate, t.plays, added, t.id, gi]);
-  }
+function planUnresolved(unresolved, groups, cfg, ctx) {
+  var byKey = {}, warnings = [];
   unresolved.forEach(function (t) {
     var key = groupKey(t), why = '';
     var pool = (groups[key] || []).filter(function (m) { return m._a !== 'DELETE' && eligible(m, cfg); });
     if (norm(t.name) === '') why = 'no name, so nothing to compare';
     else if (t.local === true) why = 'has a file on disk';
     else if (!pool.length) why = 'no identical playable track';
-    if (why) { t._a = 'WARN'; warnings.push({ id: t.id, cloud: t.cloud, name: t.name, album: t.album, why: why }); return; }
+    if (why) { t._a = 'WARN'; warnings.push({ id: t.id, cloud: t.cloud, name: t.name, album: t.album, why: why, t: t }); return; }
     pool.sort(compareBy(cfg, pool));
     (byKey[key] = byKey[key] || { keeper: pool[0], dups: [] }).dups.push(t);
   });
-  Object.keys(byKey).forEach(function (k) {
-    var g = byKey[k], gi;
-    g.keeper._a = g.keeper._a || 'KEEP';
-    found.push([g.keeper].concat(g.dups));
-    gi = found.length;
-    if (!listed[g.keeper.id]) row(g.keeper, 'KEEP', gi);
-    g.dups.forEach(function (t) { t._a = 'DELETE'; losers.push(t.id); keeperOf[t.id] = g.keeper; row(t, 'DELETE', gi); });
-  });
-  warnings.forEach(function (w) {
-    var t = unresolved.filter(function (u) { return u.id === w.id; })[0];
-    row(t, 'WARN', '');
-  });
+  Object.keys(byKey).forEach(function (k) { ctx.group(byKey[k].keeper, byKey[k].dups, 'DELETE'); });
+  warnings.forEach(function (w) { ctx.row(w.t, 'WARN', '', w.why); });
   return warnings;
+}
+
+// A copy that plays, for a dead entry: not itself dead or unresolved, not greyed out, and either a file on
+// disk with an unlocked extension or a cloud status that keeper.dead_cover_cloud lists.
+function covers(c, cfg) {
+  var k = cfg.keeper || {};
+  if (c._c && (c._c.ifCovered || c._c.ifIdentical)) return false;
+  if (c._a === 'DELETE' || c.enabled === false) return false;
+  if (k.unavailable_cloud && new RegExp(k.unavailable_cloud, 'i').test(String(c.cloud || ''))) return false;
+  if (c.local === true) {
+    var ok = (k.unlocked_extensions || []).map(function (e) { return String(e).toLowerCase(); });
+    return !ok.length || ok.indexOf(String(c.ext || '').toLowerCase()) >= 0;
+  }
+  return new RegExp(k.dead_cover_cloud, 'i').test(String(c.cloud || ''));
+}
+
+// A dead entry ("no longer available": Apple retired the catalog entry the library pointed at) plays
+// nothing. It is deleted when another copy of the same song plays and sits on the same album (a leading
+// "The" ignored). A copy only on another album is a WARN row that names it; no copy at all is a GONE row.
+// Neither is deleted. Returns the counts {deleted, other, gone}. plans/2026-12-28-music-dedupe-delisted.md
+function planDelisted(delisted, tracks, cfg, ctx) {
+  var bySong = {}, byKey = {}, n = { deleted: 0, other: 0, gone: 0 };
+  tracks.forEach(function (t) { (bySong[songKey(t)] = bySong[songKey(t)] || []).push(t); });
+  var rest = [];
+  delisted.forEach(function (t) {
+    var pool = (bySong[songKey(t)] || []).filter(function (c) { return c !== t && covers(c, cfg); });
+    var same = pool.filter(function (c) { return albumKey(c) === albumKey(t); });
+    if (t.local === true) { t._a = 'WARN'; rest.push([t, 'WARN', 'has a file on disk']); return; }
+    if (same.length) {
+      same.sort(compareBy(cfg, same));
+      (byKey[songKey(t) + '|' + albumKey(t)] = byKey[songKey(t) + '|' + albumKey(t)] || { keeper: same[0], dups: [] }).dups.push(t);
+    } else if (pool.length) {
+      t._a = 'WARN'; rest.push([t, 'WARN', 'only copy is on "' + pool[0].album + '" (id ' + pool[0].id + ', ' + pool[0].cloud + ')']);
+    } else { t._a = 'GONE'; rest.push([t, 'GONE', 'no other copy of this song']); }
+  });
+  Object.keys(byKey).forEach(function (k) { ctx.group(byKey[k].keeper, byKey[k].dups, 'DELETE'); n.deleted += byKey[k].dups.length; });
+  rest.forEach(function (r) {
+    ctx.row(r[0], r[1], '', r[2]);
+    if (r[1] === 'GONE') n.gone++; else if (r[2].indexOf('only copy') === 0) n.other++;
+  });
+  return n;
 }
 
 // n random duplicate groups, KEEP first, so a human can check them in Music.app
@@ -276,6 +338,13 @@ function warningMessage(warnings) {
          (warnings.length > 10 ? '; and ' + (warnings.length - 10) + ' more' : '');
 }
 
+// dead ("no longer available") entries: how many go, and how many stay for want of a copy on the same album
+function deadMessage(d) {
+  if (!d.deleted && !d.other && !d.gone) return '';
+  return '\n' + (d.deleted + d.other + d.gone) + ' no-longer-available entries: ' + d.deleted + ' marked DELETE (a copy plays on the same album), ' +
+         d.other + ' kept (WARN rows: the only copy is on another album), ' + d.gone + ' kept (GONE rows: no other copy of the song)';
+}
+
 function unmatchedMessage(msg, pairs) {
   if (!pairs.length) return msg;
   var n = pairs.reduce(function (a, r) { return a + r[5]; }, 0);
@@ -284,6 +353,7 @@ function unmatchedMessage(msg, pairs) {
 }
 
 function selftest(cfg) {
+  function D(id, o) { return T(id, 'Apple Music AAC audio file', 'no longer available', Object.assign({ local: false, ext: '' }, o || {})); }
   function U(id, o) { return T(id, '', 'matched', Object.assign({ duration: 0, bitRate: 0, local: false, ext: '' }, o || {})); }
   function T(id, kind, cloud, o) {
     return Object.assign({ id: id, name: 'Song', artist: 'A', album: 'B', duration: 200,
@@ -353,10 +423,26 @@ function selftest(cfg) {
     U(73, { name: 'Dup' }),                                                              // identical track is a kept member of a normal group
     T(74, 'MPEG audio file', 'uploaded', { name: 'Dup', bitRate: 320 }),
     T(75, 'MPEG audio file', 'uploaded', { name: 'Dup', bitRate: 128 }),
+    D(80, { name: 'Gone1' }),                                                            // dead entry, same song playable on the same album: deleted
+    T(81, 'MPEG audio file', 'uploaded', { name: 'Gone1' }),
+    D(82, { name: 'Gone2', album: 'The Record' }),                                       // "The" is ignored when matching albums: deleted
+    T(83, 'MPEG audio file', 'matched', { name: 'Gone2', album: 'Record' }),
+    D(84, { name: 'Gone3' }),                                                            // only copy is on another album: warned, kept
+    T(85, 'MPEG audio file', 'uploaded', { name: 'Gone3', album: 'Compilation' }),
+    D(86, { name: 'Gone4' }),                                                            // no other copy at all: GONE, kept
+    D(87, { name: 'Gone5' }),                                                            // only other copy is also dead: GONE, kept
+    D(88, { name: 'Gone5' }),
+    D(89, { name: 'Gone6' }),                                                            // only other copy is greyed out: GONE, kept
+    T(90, 'MPEG audio file', 'uploaded', { name: 'Gone6', enabled: false }),
+    D(91, { name: 'Gone7' }),                                                            // the copy is a subscription track that plays now: deleted
+    T(92, 'Apple Music AAC audio file', 'subscription', { name: 'Gone7' }),
+    D(93, { name: 'Gone8', local: true, ext: 'mp3' }),                                   // has a file of its own: warned, kept
+    T(94, 'MPEG audio file', 'uploaded', { name: 'Gone8' }),
   ], cfg);
   var spot = spotCheck(r.groups, 5);
   return JSON.stringify({ unmatched: r.unmatched, keep: r.rows.filter(function (x) { return x[0] === 'KEEP'; }).map(function (x) { return x[13]; }).sort(function (a, b) { return a - b; }),
                           ghosts: r.rows.filter(function (x) { return x[1] === 'ghost'; }).map(function (x) { return x[13]; }).sort(function (a, b) { return a - b; }),
+                          dead: r.dead,
                           warns: r.warnings.map(function (w) { return w.id; }).sort(function (a, b) { return a - b; }),
                           losers: r.losers.sort(function (a, b) { return a - b; }), groups: r.groups.length, spot: spot.length,
                           spotKeepsFirst: spot.every(function (g) { return g.indexOf('KEEP') === 0; }) });
@@ -425,7 +511,7 @@ function run(argv) {
   var msg = tracks.length + ' tracks scanned; ' + p.groups.length + ' duplicate groups; ' +
             p.losers.length + ' marked DELETE';
   msg = unmatchedMessage(msg, p.unmatched);
-  msg += warningMessage(p.warnings);
+  msg += warningMessage(p.warnings) + deadMessage(p.dead);
   if (spot > 0 && p.groups.length) {
     msg += '\nspot check, ' + Math.min(spot, p.groups.length) + ' random groups (verify these in Music):\n\n' +
            spotCheck(p.groups, spot).join('\n\n');

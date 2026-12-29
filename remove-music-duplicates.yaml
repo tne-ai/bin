@@ -34,7 +34,13 @@ rules:
   # A purchase with a file on disk is an owned, unlocked file like any other AAC (a .m4a is unlocked,
   # a .m4p is not, see keeper). A cloud-only or locked one cannot be the keeper and is left alone.
   - {name: purchased-aac, kind: "^Purchased AAC", rank: 0}
-  - {name: apple-owned, cloud: "purchased|subscription|prerelease|no ?longer", protect: true, why: "Apple holds it"}
+  # A dead entry: Apple retired the catalog item the library points at, so it is greyed out and plays
+  # nothing (651 on 2026-12-28; the album itself is usually still on sale). delete_if_covered: deleted when
+  # another copy of the song plays (keeper.dead_cover_cloud, or a file on disk) and sits on the same album,
+  # a leading "The" ignored. A copy only on another album is a WARN row that names it; no copy at all is a
+  # GONE row. Neither is deleted. See plans/2026-12-28-music-dedupe-delisted.md.
+  - {name: delisted, cloud: "no ?longer", protect: true, delete_if_covered: true, why: "Apple retired this catalog entry"}
+  - {name: apple-owned, cloud: "purchased|subscription|prerelease", protect: true, why: "Apple holds it"}
   # Copy-protected or streamed kinds: Purchased/Protected (FairPlay), Apple Music downloads and
   # HLS media (a streamed .movpkg package, FairPlay-encrypted, no standalone file).
   - {name: apple-kind, kind: "apple music|protected|hls", protect: true, why: "copy protected or streamed"}
@@ -76,6 +82,10 @@ keeper:
   # 2026-12-27). They can never be kept, but are deleted when their group has a usable keeper.
   ghost_cloud: "^unknown$"
   require_enabled: true              # an unchecked track is greyed out and never plays
+  # Another copy of a song counts as playing, for deleting a dead ("no longer available") entry, when it
+  # has an unlocked file on disk or this cloud status. A subscription copy counts: the dead entry plays
+  # nothing, so it only has to be replaced by something that plays now.
+  dead_cover_cloud: "^(matched|uploaded|purchased|subscription)$"
 
 # Ties inside one rank, applied in order. order: desc = bigger first.
 tiebreak:

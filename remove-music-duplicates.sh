@@ -17,6 +17,9 @@
 ## An unresolved entry (no kind or length, Time column "Continuous") with an identical playable normal track
 ## (same name, artist and album) and no file of its own is deleted; with none, it is left alone and reported
 ## as a WARN row and in the summary. See plans/2026-12-27-music-dedupe-unresolved-entries.md.
+## A "no longer available" entry (Apple retired it, it plays nothing) is deleted when another copy of the song
+## plays on the same album ("The" ignored); a copy only on another album is a WARN row, none at all a GONE row.
+## See plans/2026-12-28-music-dedupe-delisted.md.
 ## Dry run by default: the CSV goes to stdout (or -o file), the summary and a random
 ## spot check of -s groups go to stderr. -f backs up the library, then deletes at most -l.
 ##
