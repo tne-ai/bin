@@ -230,6 +230,29 @@ A track can also join a chart through its Grouping tag instead of its album, so 
 
 When a playlist of the same name already exists (for example a smart playlist), the default is to leave it alone and warn, saying whether it is smart or plain and how many tracks it holds. `-c prefix` makes a new playlist named with the prefix instead, and `-c replace` deletes the existing playlist and makes it again. The default mode and the prefix are in `remove-music-duplicates.yaml` under `playlists:` (`on_collision: skip`, `prefix: "Atomic "`).
 
+### `billboard-mp3-grouping.py`
+
+Goal: keep the chart name and the real album of a Billboard MP3 in separate tags, so a chart snapshot
+file ("Billboard 100 2012") no longer hides the album the song came from. It puts the chart name in
+Grouping (ID3v2 `GRP1`, the frame Music and iTunes read) and writes the real album into Album. The real
+album comes from the `ORIGINAL` rows of the `apple-music-billboard-playlists.sh` CSV (`-L`), then from
+the public iTunes Search API (only title and artist are sent; `-N` turns that off), else the file is
+reported `UNKNOWN` and keeps its Album. Results are cached in `~/.cache/billboard-mp3-grouping.json`.
+
+It is one `uv run --script` file that you can run again and again: a finished file is reported `DONE`.
+It scans `$MUSIC_ROOT` (or the folder you pass) and mounts `$MUSIC_SHARE` when that folder is missing.
+The default is a dry run that prints a CSV (`file,title,artist,album,grouping_new,album_new,source,status`).
+`-f` writes, at most `-l` files per run (default 20), after saving each file's old ID3v2 and ID3v1 blocks
+under `-b` (default a new `~/Music/billboard-tag-backup-*` folder); a file that fails its read-back check
+is rolled back. `-R DIR` puts a backup folder back. Point it at Music's own media folder to fix the copies
+Music holds, and add `-m`: it backs up the library, then has Music re-read the changed files
+(`apple-music-refresh-tracks.js`), since Music does not notice tag edits made outside it. No file or
+library entry is ever deleted.
+
+The ID3v1 tag is kept byte for byte (older players read only it), `TIT1` is never touched (these rips
+store a ripper stamp there), and the existing ID3v2 version (2.3 or 2.4) is kept. See
+`plans/2026-12-28-billboard-mp3-grouping.md`.
+
 ### `change-string.sh`
 
 A utility to perform a global search and replace for a string in one or more

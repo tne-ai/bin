@@ -12,6 +12,10 @@
   matches `album_re` ("Billboard Hot 100 2023" on a track of the album "SOS"). The track keeps its real
   album and is its own original, and the playlist and year come out as for a snapshot album.
   `playlists.grouping_tag: false` turns it off. ADR `plans/2026-12-28-billboard-grouping-tag.md`.
+- `billboard-mp3-grouping.py` writes the chart name of Billboard MP3s into Grouping and recovers the real
+  album (library rows, then the iTunes Search API), keeping the ID3v1 tag byte for byte. Dry run by
+  default, backs up the old tags, re-runnable. `-m` has Music re-read changed files
+  (`apple-music-refresh-tracks.js`) so already-imported tracks need no re-import.
 - `apple-music-billboard-playlists.sh` makes one composite playlist per year ("Billboard 100 2015"
   from every album dated 2015) with each song once, instead of one per weekly snapshot. The grouping,
   the name and the year pattern are config in `remove-music-duplicates.yaml` under `playlists:`
