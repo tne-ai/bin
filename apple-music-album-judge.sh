@@ -174,15 +174,23 @@ total=0
 			csv_row "$artist" "$a" "$b" "$expected" "$got" "$reason" "$source" "$result"
 		done <"$EVAL"
 	else
+		# --csv-auto-parse=false keeps every field a string: yq would read "A: B" as an object
+		ROWS=$(mktemp)
+		yq -p csv -o json --csv-auto-parse=false '.' "$INPUT" |
+			jq -r '.[] | select(.action == "WARN" and (.note | test("only copy is on \""))) |
+				[.artist, .album, (.note | capture("only copy is on \"(?<o>.*)\" \\(id").o)] | @tsv' | sort -u >"$ROWS" ||
+			{
+				log_error "cannot read $INPUT"
+				exit 1
+			}
 		csv_row artist album other same reason source
 		while IFS=$'\t' read -r artist a b; do
 			[[ -z $artist ]] && continue
 			IFS=$'\t' read -r same reason source < <(verdict "$artist" "$a" "$b")
 			total=$((total + 1))
 			csv_row "$artist" "$a" "$b" "$same" "$reason" "$source"
-		done < <(yq -p csv -o json '.' "$INPUT" |
-			jq -r '.[] | select(.action == "WARN" and ([.artist, .album, .note] | all(type == "string")) and (.note | test("only copy is on \""))) |
-				[.artist, .album, (.note | capture("only copy is on \"(?<o>.*)\" \\(id").o)] | @tsv' | sort -u)
+		done <"$ROWS"
+		rm -f "$ROWS"
 	fi
 } >"$OUT"
 if [[ -n $REPORT ]]; then cp "$OUT" "$REPORT"; else cat "$OUT"; fi

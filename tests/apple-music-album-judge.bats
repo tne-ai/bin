@@ -102,3 +102,20 @@ CSV
 	[ "$(grep -c '"MODEL"' "$T/out.csv")" -eq 2 ]
 	[[ $output == *"2 album pairs judged"* ]]
 }
+
+# yq read "A: B" as an object and the row vanished; each of the four rows must reach a verdict
+@test "album-judge: a colon in an album or note is read as text, every WARN row gets a verdict" {
+	cat >"$T/report.csv" <<'CSV'
+"action","class","cloud","kind","local","ext","name","artist","album","duration","bitrate","plays","added","id","group","note"
+"WARN","delisted","no longer available","AAC","no","","S1","Max Richter","Recomposed by Max Richter: Vivaldi, The Four Seasons (Deluxe Version)","1","1","1","2016","1","","only copy is on ""Recomposed By Max Richter: Vivaldi, The Four Seasons"" (id 2, subscription)"
+"WARN","delisted","no longer available","AAC","no","","S2","Bee Gees","Staying Alive (Soundtrack)","1","1","1","2016","3","","only copy is on ""Timeless: The All-Time Greatest Hits"" (id 4, subscription)"
+"WARN","delisted","no longer available","AAC","no","","S3","Elvin Bishop","20th Century Masters - The Millennium Collection: The Best of Elvin Bishop","1","1","1","2016","5","","only copy is on ""Awesome Mix Vol.1 from AGR"" (id 6, matched)"
+"WARN","delisted","no longer available","AAC","no","","S4","Abba","Arrival","1","1","1","2016","7","","only copy is on ""Gold"" (id 8, matched)"
+CSV
+	judge -n -i "$T/report.csv" -o "$T/out.csv"
+	[ "$status" -eq 0 ]
+	[[ $output == *"4 album pairs judged"* ]]
+	grep -q '"Recomposed by Max Richter: Vivaldi, The Four Seasons (Deluxe Version)","Recomposed By Max Richter: Vivaldi, The Four Seasons","false","[^"]*","UNSURE"' "$T/out.csv"
+	grep -q '"Timeless: The All-Time Greatest Hits"' "$T/out.csv"
+	grep -q 'Awesome Mix Vol.1 from AGR' "$T/out.csv"
+}
