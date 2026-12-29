@@ -73,7 +73,7 @@ REPORT_COLUMNS = [
 HERE = Path(__file__).resolve().parent
 RULES = HERE / "remove-music-duplicates.yaml"
 REFRESH_JS = HERE / "apple-music-refresh-tracks.js"
-DEFAULT_ALBUM_RE = r"^billboard.*100"
+DEFAULT_CHART_SIZES = "40,100"
 DEFAULT_GROUPING = "{folder}"
 AUDIO_SUFFIXES = (".mp3", ".m4a")
 M4A_ATOMS = {
@@ -460,6 +460,12 @@ def playlists_setting(key: str, default: str) -> str:
         return default
 
 
+def chart_regex(sizes: str) -> str:
+    """Return the regex of "Billboard <number>" for a comma list such as "40,100"."""
+    numbers = [re.escape(n.strip()) for n in sizes.split(",") if n.strip()]
+    return rf"^billboard.*\b(?:{'|'.join(numbers)})\b"
+
+
 def tool(name: str) -> str:
     """Return the full path of a command, or stop with a clear message."""
     found = shutil.which(name)
@@ -537,8 +543,14 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument(
         "-a",
         dest="album_re",
-        default=playlists_setting("album_re", DEFAULT_ALBUM_RE),
-        help="Album regex of a chart snapshot (default: playlists.album_re)",
+        default=None,
+        help="Album regex of a chart snapshot; overrides -z",
+    )
+    ap.add_argument(
+        "-z",
+        dest="sizes",
+        default=playlists_setting("chart_sizes", DEFAULT_CHART_SIZES),
+        help='chart sizes, "Billboard <number>" (default: playlists.chart_sizes)',
     )
     ap.add_argument(
         "-g",
@@ -611,7 +623,7 @@ def main() -> int:
     backup = args.backup or Path.home() / "Music" / f"billboard-tag-backup-{stamp}"
     opts = Options(
         root=root,
-        album_re=re.compile(args.album_re, re.IGNORECASE),
+        album_re=re.compile(args.album_re or chart_regex(args.sizes), re.IGNORECASE),
         grouping=args.grouping,
         report=args.report,
         library=load_library(args.library),

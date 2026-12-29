@@ -9,6 +9,8 @@
 
 ### Added
 
+- `billboard-mp3-grouping.py` takes the chart sizes from `playlists.chart_sizes` (default `40,100`, flag `-z`),
+  so "Billboard 40 ..." folders are tagged as well as "Billboard 100 ...". `-a` still takes a full regex.
 - `billboard-mp3-grouping.py` also reads and writes M4A files (the `\xa9grp` and `\xa9alb` atoms), with the
   same backup, check, rollback and `-R` restore. FLAC and AIFF are not handled: none are on the share.
 - `apple-music-album-judge.sh` decides whether two album names are the same record: the script
