@@ -463,7 +463,7 @@ def playlists_setting(key: str, default: str) -> str:
 def chart_regex(sizes: str) -> str:
     """Return the regex of "Billboard <number>" for a comma list such as "40,100"."""
     numbers = [re.escape(n.strip()) for n in sizes.split(",") if n.strip()]
-    return rf"^billboard.*\b(?:{'|'.join(numbers)})\b"
+    return rf"^billboard\s+(?:hot\s+)?(?:{'|'.join(numbers)})\b"
 
 
 def tool(name: str) -> str:
