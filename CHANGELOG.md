@@ -9,6 +9,8 @@
 
 ### Added
 
+- `playlists.chart_sizes` is now the one setting for which albums are charts, in both billboard scripts. It replaces
+  `playlists.album_re`, and `year_name` takes `{size}` so a Billboard 40 year never merges into the Billboard 100 one.
 - `billboard-mp3-grouping.py` takes the chart sizes from `playlists.chart_sizes` (default `40,100`, flag `-z`),
   so "Billboard 40 ..." folders are tagged as well as "Billboard 100 ...". `-a` still takes a full regex.
 - `billboard-mp3-grouping.py` also reads and writes M4A files (the `\xa9grp` and `\xa9alb` atoms), with the
