@@ -8,6 +8,10 @@
   settles the clear cases and a model (`ai_ask_json`, subscription login) the ambiguous ones, with a
   cache and "different" on any doubt. `album-judge-eval.tsv` holds 20 fixture pairs that run against
   the live model on demand (`-e`).
+- `apple-music-billboard-playlists.sh` also counts a track as a chart snapshot when its Grouping tag
+  matches `album_re` ("Billboard Hot 100 2023" on a track of the album "SOS"). The track keeps its real
+  album and is its own original, and the playlist and year come out as for a snapshot album.
+  `playlists.grouping_tag: false` turns it off. ADR `plans/2026-12-28-billboard-grouping-tag.md`.
 - `apple-music-billboard-playlists.sh` makes one composite playlist per year ("Billboard 100 2015"
   from every album dated 2015) with each song once, instead of one per weekly snapshot. The grouping,
   the name and the year pattern are config in `remove-music-duplicates.yaml` under `playlists:`

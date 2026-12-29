@@ -100,6 +100,9 @@ tiebreak:
 playlists:
   # which albums are chart snapshots: every album whose name matches (case-insensitive)
   album_re: "^billboard.*100"
+  # a track whose Grouping tag matches album_re also counts ("Billboard Hot 100 2023" on a track whose
+  # album is "SOS"), so it keeps its real album and is its own original. false: albums only.
+  grouping_tag: true
   # album: one playlist per snapshot album. year: one composite per year, named year_name, from every
   # snapshot album whose name holds a year ("Billboard 100 2015-04-03" -> "Billboard 100 2015").
   group_by: year
