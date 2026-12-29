@@ -100,8 +100,8 @@ function bbApply(Music, lib, plan, limit) {
     var L = plan.lists[i];
     if (Music.userPlaylists.whose({ name: L.name }).length > 0) { skipped++; continue; }   // idempotent: never touch an existing playlist
     if (made >= limit) break;
-    var pl = Music.UserPlaylist({ name: L.name });
-    Music.userPlaylists.push(pl);
+    // make, not userPlaylists.push(UserPlaylist(...)): Music rejects the push with "Can't convert types" (-1700)
+    var pl = Music.make({ new: 'playlist', withProperties: { name: L.name } });
     L.entries.forEach(function (e) { Music.duplicate(lib.tracks.byId(e.atomic.id), { to: pl }); });
     var got = pl.tracks.length;
     if (got !== L.entries.length) bad.push(L.name + ': ' + got + ' of ' + L.entries.length);
