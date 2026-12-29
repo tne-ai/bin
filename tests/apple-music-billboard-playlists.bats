@@ -78,3 +78,13 @@ run_script() {
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"selftest ok"* ]]
 }
+
+# bats test_tags=unit
+@test "apple-music-billboard-playlists.js: makes a playlist with make, which Music accepts" {
+	# Music rejects userPlaylists.push(UserPlaylist(...)) with "Can't convert types" (-1700); the stubbed
+	# tests cannot see that, so it is pinned here. Checked live on 2026-12-28 with a throwaway playlist.
+	run grep -nE 'userPlaylists\.push|UserPlaylist\(' "$SRC_DIR/apple-music-billboard-playlists.js"
+	[ "$status" -eq 1 ]
+	run grep -nE "make\(\{ new: 'playlist'" "$SRC_DIR/apple-music-billboard-playlists.js"
+	[ "$status" -eq 0 ]
+}
