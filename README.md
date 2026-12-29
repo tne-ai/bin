@@ -939,7 +939,7 @@ default; `-y` applies. See [docs/migrate-python-pin.md](docs/migrate-python-pin.
 
 ### `git-hygiene.sh`
 
-One command for tree-wide hygiene over org-owned repos: submodule pull, git hook check, pre-commit autoupdate (`--freeze`), dependabot merge, lib baseline refresh and pointer bumps. Each change is a worktree PR; dry run by default, `-f` applies. The `hooks` step (`r-cto-dev181`) reports any repo with a `.pre-commit-config.yaml` whose `pre-commit` hook (or `commit-msg` or `pre-push`, when the config uses them) is not installed, and runs `pre-commit install` for it only under `-f`. It skips a repo that sets `core.hooksPath`.
+One command for tree-wide hygiene over org-owned repos: submodule pull, git hook check, dirty main checkout report, pre-commit autoupdate (`--freeze`), dependabot merge, lib baseline refresh and pointer bumps. Each change is a worktree PR; dry run by default, `-f` applies. The `hooks` step (`r-cto-dev181`) reports any repo with a `.pre-commit-config.yaml` whose `pre-commit` hook (or `commit-msg` or `pre-push`, when the config uses them) is not installed, and runs `pre-commit install` for it only under `-f`. It skips a repo that sets `core.hooksPath`. The `dirty` step (`r-cai-ethos16`) is report only: it lists each repo whose checkout on the default branch has uncommitted files, since edits belong in a worktree, and it never cleans, stashes or moves them, even under `-f`.
 
 ### `remove-homebrew-ci.sh`
 
