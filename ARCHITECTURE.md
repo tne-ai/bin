@@ -38,6 +38,20 @@ JXA is not plain JavaScript. Findings from live runs:
 - **Read in bulk.** One property read for all tracks is much faster than a call per track.
 - **A script never runs with stdin attached.** Pass `</dev/null`.
 
+## The music share (Deathstar)
+
+The source MP3s live on the Deathstar NAS: `smb://Deathstar/Personal` mounts at `/Volumes/Personal`,
+and the Billboard files are under `/Volumes/Personal/Personal/music/mp3/Billboard` (capital B). Set
+`MUSIC_ROOT` to that exact spelling and `MUSIC_SHARE` to the `smb://` address.
+
+macOS behaves like this on an SMB share, as it does for a Mac volume: paths ignore case only some of the
+time. A lowercase `.../mp3/billboard` can open while macOS holds the name in its cache and then fail with
+"No such file or directory", although the volume is mounted and Finder still shows the folder, because
+Finder uses the server's real spelling. On 2026-12-29 this looked like a share that went up and down and
+turned a full scan into 4,341 unreadable files. It was not a dropout. Always write the real spelling (list
+the parent folder to see it) and never rely on case-insensitive lookups for a scan. A real dropout looks
+different: the whole volume disappears from `mount` and `/Volumes`.
+
 ## remove-music-duplicates.sh
 
 Removes duplicate tracks from Apple Music on macOS. Policy is data
