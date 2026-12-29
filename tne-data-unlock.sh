@@ -131,7 +131,20 @@ if ! $FORCE && [[ -f "$STAMP" ]]; then
 fi
 
 say "unlocking $DATA_DIR"
-err=$(printf '%s' "$KEY" | base64 -d 2>/dev/null | ${TIMEOUT_CMD:+$TIMEOUT_CMD "$UNLOCK_TIMEOUT"} git-crypt -C "$DATA_DIR" unlock - 2>&1)
+# git-crypt unlock takes a key FILE (no stdin, no -C): decode to a private temp file
+# that is removed on every exit path, and run it from inside the repo.
+keyfile=$(umask 077 && mktemp "${TMPDIR:-/tmp}/tne-data-key.XXXXXX") || {
+	note "could not create a temp key file"
+	exit 1
+}
+trap 'rm -f "$keyfile"' EXIT
+if ! printf '%s' "$KEY" | base64 -d >"$keyfile" 2>/dev/null || [[ ! -s "$keyfile" ]]; then
+	mkdir -p "$CACHE_DIR" && : >"$STAMP"
+	note "TNE_DATA_SENSITIVE_GITCRYPT_KEY is not valid base64"
+	echo "tne-data: unlock FAILED (key is not base64) — see $LOG" >&2
+	exit 1
+fi
+err=$(cd "$DATA_DIR" && ${TIMEOUT_CMD:+$TIMEOUT_CMD "$UNLOCK_TIMEOUT"} git-crypt unlock "$keyfile" 2>&1)
 rc=$?
 if ((rc == 0)) && ! is_locked; then
 	rm -f "$STAMP"

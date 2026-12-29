@@ -10,6 +10,10 @@ setup() {
 	cat >"$BATS_TEST_TMPDIR/bin/git-crypt" <<-'EOF'
 		#!/usr/bin/env bash
 		echo "$*" >>"$FAKE_LOG"
+		# strict like git-crypt 0.8: `unlock KEYFILE` only, run from inside the repo
+		[[ "$1" == unlock && $# -eq 2 && -s "$2" ]] || { echo "Usage: git-crypt unlock KEY_FILE" >&2; exit 2; }
+		[[ "$(cat "$2")" == "k" ]] || { echo "bad key contents" >&2; exit 3; }
+		[[ "$PWD" == "$TNE_DATA" ]] || { echo "not run from the repo" >&2; exit 4; }
 		if [[ "${FAKE_RC:-0}" == 0 ]]; then printf 'plain text content here\n' >"$TNE_DATA/fin/a.bin"; fi
 		exit "${FAKE_RC:-0}"
 	EOF
@@ -49,7 +53,7 @@ lock_file() { printf '\0GITCRYPT\0%s' "ciphertext-bytes" >"$TNE_DATA/fin/a.bin";
 	lock_file
 	run "$SCRIPT"
 	[ "$status" -eq 0 ]
-	grep -q "unlock -" "$FAKE_LOG"
+	grep -q "^unlock " "$FAKE_LOG"
 }
 
 @test "tne-data-unlock: failed unlock exits 1, logs, and throttles the next attempt" {
