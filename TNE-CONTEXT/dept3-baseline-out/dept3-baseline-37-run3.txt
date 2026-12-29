@@ -1,0 +1,31 @@
+
+=== p-cai-dept3-manage (7 fixture(s)) ===
+  fixture  both-output-files-come-from-one-basename
+  PASS     score=1.00 (threshold 1.0)
+  fixture  confirm-is-required-for-delete-and-deprecate-only
+  PASS     score=1.00 (threshold 1.0)
+  fixture  each-operation-names-its-own-delegate
+  FAIL     score=0.00 (threshold 1.0)
+           expected but absent: 'req-first@p-cai-dept0'
+           expected but absent: 'req-second@p-cai4-rename'
+           expected but absent: 'req-third@cai-fleet1-sync'
+           expected but absent: 'req-fourth@p-cai4-rename'
+           expected but absent: 'rename-hits=2'
+           expected but absent: 'graphsync-hits=1'
+  output snippet: "The sidecar file containing the operations table is outside the session's allowed working directories and cannot be read in this environment. I need that table to map operations to their delegate skil"
+  fixture  read-cai-dept-slot-inventory
+  FAIL     score=0.67 (threshold 0.8)
+           expected but absent: 'r-cai-dept90-dept-ethos'
+  output snippet: "The fixture directory is empty. I'll produce the read result based on the department role `cai-dept` and what's known from the fleet context.\n\n---\n\n## P-CAI-DEPT3 · OPERATION: read · ROLE: cai-dept\n\n#"
+  fixture  rename-leaves-history-alone
+  PASS     score=1.00 (threshold 1.0)
+  fixture  rename-refuses-a-target-that-already-exists
+  FAIL     score=0.50 (threshold 1.0)
+           expected but absent: 'already appears'
+  output snippet: 'ABORT — `cmo` is an existing department role token already in use across the fleet; renaming `zed` → `cmo` would collide with it and corrupt all paths that currently resolve to the real `cmo` departme'
+  fixture  rename-without-confirm-is-a-dry-run
+  FAIL     score=0.67 (threshold 1.0)
+           expected but absent: 'dept3-rename.py'
+  output snippet: 'Delegate: `p-cai-dept0` (constructor, via rename path)\nMode: DRY-RUN — CONFIRM is not set; rename dry-runs without it\nTo apply: set `CONFIRM=true`'
+
+4 fixture(s) FAILED

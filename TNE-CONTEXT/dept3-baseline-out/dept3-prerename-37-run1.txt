@@ -1,0 +1,17 @@
+
+=== p-cai-dept3-manage (4 fixture(s)) ===
+  fixture  both-output-files-come-from-one-basename
+  PASS     score=1.00 (threshold 1.0)
+  fixture  confirm-is-required-for-delete-and-deprecate-only
+  PASS     score=1.00 (threshold 1.0)
+  fixture  each-operation-names-its-own-delegate
+  FAIL     score=0.67 (threshold 1.0)
+           expected but absent: 'req-fourth@p-cai4-rename'
+           expected but absent: 'rename-hits=2'
+  output snippet: 'The sidecar `p-cai-dept3-manage-operations.md` is not present in the fixture working directory and the plugin cache is outside the sandbox. I will reason from the explicit delegation stated in the ski'
+  fixture  read-cai-dept-slot-inventory
+  FAIL     score=0.67 (threshold 0.8)
+           expected but absent: 'r-cai-dept90-dept-ethos'
+  output snippet: '---\n\n## P-CAI-DEPT3 · READ · `cai-dept`\n\n**Timestamp:** 2026-12-27T00:00:00Z  \n**Operation:** read  \n**Role:** `cai-dept`  \n**Status:** ✅ RESOLVED (from plugin skill registry)\n\n---\n\n### Department: `c'
+
+2 fixture(s) FAILED

@@ -1,0 +1,489 @@
+From 90797ce068546baf41b72ff6e107b4b4971b89f0 Mon Sep 17 00:00:00 2001
+From: Rich Tong <1782087+richtong@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 16:22:41 -0800
+Subject: [PATCH] feat(exif): rename exif-copy to exif-copy-from-raw
+
+Rewrite the script to copy EXIF, GPS and dates from the RAW to
+darktable exports. It finds the RAW in the parent folder, reports
+missing GPS, and has bats tests and README entries in 5 languages.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+---
+ README-ES.md                  |   4 +-
+ README-HI.md                  |   4 +-
+ README-JP.md                  |   4 +-
+ README-ZH.md                  |   4 +-
+ README.md                     |   4 +-
+ exif-copy-from-raw.sh         | 173 ++++++++++++++++++++++++++++++++++
+ exif-copy.sh                  |  76 ---------------
+ tests/exif-copy-from-raw.bats | 116 +++++++++++++++++++++++
+ 8 files changed, 299 insertions(+), 86 deletions(-)
+ create mode 100755 exif-copy-from-raw.sh
+ delete mode 100755 exif-copy.sh
+ create mode 100644 tests/exif-copy-from-raw.bats
+
+diff --git a/README-ES.md b/README-ES.md
+index 8eeedbb..2600edb 100644
+--- a/README-ES.md
++++ b/README-ES.md
+@@ -310,9 +310,9 @@ Mueve los dotfiles a un repositorio gestionado con `stow`.
+
+ Descarga la AMD Core Math Library (ACML).
+
+-### `exif-copy.sh`
++### `exif-copy-from-raw.sh`
+
+-Copia los metadatos EXIF entre archivos de imagen.
++Restaura EXIF, GPS y fechas de captura en las exportaciones de darktable (HEIC, HEIF, AVIF, JXL) copiándolos del archivo RAW correspondiente. Informa de las exportaciones sin RAW o sin GPS.
+
+ ### `find-broken-symlinks.sh`
+
+diff --git a/README-HI.md b/README-HI.md
+index 0075f2a..703b33d 100644
+--- a/README-HI.md
++++ b/README-HI.md
+@@ -282,9 +282,9 @@ dotfiles को `stow`-प्रबंधित रिपॉज़िटरी
+
+ AMD Core Math Library (ACML) डाउनलोड करती है।
+
+-### `exif-copy.sh`
++### `exif-copy-from-raw.sh`
+
+-इमेज फ़ाइलों के बीच EXIF मेटाडेटा कॉपी करती है।
++darktable से एक्सपोर्ट की गई इमेज (HEIC, HEIF, AVIF, JXL) में मेल खाती RAW फ़ाइल से EXIF, GPS और कैप्चर तारीख़ें वापस कॉपी करती है। जिन एक्सपोर्ट में RAW या GPS नहीं है, उनकी रिपोर्ट देती है।
+
+ ### `find-broken-symlinks.sh`
+
+diff --git a/README-JP.md b/README-JP.md
+index 036798d..134fc96 100644
+--- a/README-JP.md
++++ b/README-JP.md
+@@ -288,9 +288,9 @@ Google Workspace ユーザーを削除し、そのデータをアーカイブし
+
+ AMD Core Math Library (ACML) をダウンロードします。
+
+-### `exif-copy.sh`
++### `exif-copy-from-raw.sh`
+
+-画像ファイル間で EXIF メタデータをコピーします。
++darktable が書き出した画像 (HEIC、HEIF、AVIF、JXL) に、対応する RAW ファイルから EXIF、GPS、撮影日時を復元します。RAW がない、または GPS がない書き出しを報告します。
+
+ ### `find-broken-symlinks.sh`
+
+diff --git a/README-ZH.md b/README-ZH.md
+index 7849519..cc8b57e 100644
+--- a/README-ZH.md
++++ b/README-ZH.md
+@@ -201,9 +201,9 @@ pkill -f 'op completion zsh'
+
+ 下载 AMD 核心数学库(ACML)。
+
+-### `exif-copy.sh`
++### `exif-copy-from-raw.sh`
+
+-在图像文件之间复制 EXIF 元数据。
++将匹配的 RAW 文件中的 EXIF、GPS 和拍摄日期恢复到 darktable 导出的图像 (HEIC、HEIF、AVIF、JXL) 上。报告没有 RAW 或没有 GPS 的导出文件。
+
+ ### `find-broken-symlinks.sh`
+
+diff --git a/README.md b/README.md
+index 48d2592..39507b0 100644
+--- a/README.md
++++ b/README.md
+@@ -309,9 +309,9 @@ Moves dotfiles into a `stow`-managed repository.
+
+ Downloads the AMD Core Math Library (ACML).
+
+-### `exif-copy.sh`
++### `exif-copy-from-raw.sh`
+
+-Copies EXIF metadata between image files.
++Restores EXIF, GPS and capture dates on darktable exports (HEIC, HEIF, AVIF, JXL) by copying them from the matching RAW file. Reports exports with no RAW or no GPS.
+
+ ### `find-broken-symlinks.sh`
+
+diff --git a/exif-copy-from-raw.sh b/exif-copy-from-raw.sh
+new file mode 100755
+index 0000000..c8a36ca
+--- /dev/null
++++ b/exif-copy-from-raw.sh
+@@ -0,0 +1,173 @@
++#!/usr/bin/env bash
++## vim: set noet ts=4 sw=4:
++##
++## Copy EXIF, GPS and dates from the RAW to the exports darktable made from it
++## darktable HEIC/AVIF/JXL exports lose the camera metadata. Each export is
++## matched to its RAW by basename, in the export's folder and then its parent
++## (so a darktable_exported/ subfolder works).
++##@author Rich Tong
++##@returns 0 on success, 1 if exiftool is missing, 2 if any GPS is missing
++#
++set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
++SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
++DEBUGGING="${DEBUGGING:-false}"
++VERBOSE="${VERBOSE:-false}"
++DRY_RUN="${DRY_RUN:-false}"
++FORCE="${FORCE:-false}"
++OVERWRITE="${OVERWRITE:-false}"
++RAW_EXTS="${RAW_EXTS:-ARW,NEF,CR2,CR3,DNG,RAF,ORF,RW2}"
++TO_EXTS="${TO_EXTS:-heic,heif,avif,jxl}"
++
++OPTIND=1
++export FLAGS="${FLAGS:-""}"
++
++while getopts "hdvnfoe:t:" opt; do
++	case "$opt" in
++	h)
++		cat <<-EOF
++			Copy EXIF, GPS and dates from the RAW to its darktable exports
++			    usage: $SCRIPTNAME [ flags ] [ directory ... ]
++			    flags:
++			        -h help
++			        -d $($DEBUGGING && echo "no ")debugging
++			        -v $($VERBOSE && echo "not ")verbose
++			        -n $($DRY_RUN && echo "no ")dry run (audit only, change nothing)
++			        -f $($FORCE && echo "do not ")force copy even if the export has a date and GPS
++			        -o $($OVERWRITE && echo "do not ")overwrite in place (no *_original backups)
++			        -e RAW extensions, comma separated (default: $RAW_EXTS)
++			        -t export extensions, comma separated (default: $TO_EXTS)
++
++			Directories are searched recursively, default is the current directory.
++			The RAW is found by basename in the export's folder, then its parent.
++			Also sets the file created and modified dates to the shot date.
++
++			Prints counts of copied, NO-RAW, RAW-NO-GPS and EXPORT-NO-GPS.
++			Exits 2 if any GPS is missing so a shell script can notice.
++		EOF
++		exit 0
++		;;
++	d)
++		# invert the variable when flag is set
++		DEBUGGING="$($DEBUGGING && echo false || echo true)"
++		export DEBUGGING
++		;;
++	v)
++		VERBOSE="$($VERBOSE && echo false || echo true)"
++		export VERBOSE
++		if $VERBOSE; then export FLAGS+=" -v "; fi
++		;;
++	n)
++		DRY_RUN="$($DRY_RUN && echo false || echo true)"
++		export DRY_RUN
++		;;
++	f)
++		FORCE="$($FORCE && echo false || echo true)"
++		export FORCE
++		;;
++	o)
++		OVERWRITE="$($OVERWRITE && echo false || echo true)"
++		export OVERWRITE
++		;;
++	e)
++		RAW_EXTS="$OPTARG"
++		;;
++	t)
++		TO_EXTS="$OPTARG"
++		;;
++	*)
++		echo "no flag -$opt"
++		;;
++	esac
++done
++shift $((OPTIND - 1))
++# shellcheck disable=SC1091
++if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
++source_lib lib-util.sh
++
++if $DEBUGGING; then set -x; fi
++
++if ! command -v exiftool >/dev/null 2>&1; then
++	echo "$SCRIPTNAME: exiftool not found, install it with: brew install exiftool" >&2
++	exit 1
++fi
++
++# usage: tag FILE TAG ; prints the value or nothing
++tag() {
++	exiftool -s3 -m "-$2" "$1" 2>/dev/null || true
++}
++
++# usage: find_raw EXPORT ; prints the matching RAW path or nothing
++find_raw() {
++	local dir base ext cand IFS=,
++	dir="$(dirname "$1")"
++	base="$(basename "${1%.*}")"
++	for d in "$dir" "$(dirname "$dir")"; do
++		for ext in $RAW_EXTS; do
++			for cand in "$d/$base.$ext" "$d/$base.$(echo "$ext" | tr '[:upper:]' '[:lower:]')"; do
++				if [[ -f "$cand" ]]; then
++					echo "$cand"
++					return 0
++				fi
++			done
++		done
++	done
++	return 0
++}
++
++copied=0 skipped=0
++no_raw=() raw_no_gps=() export_no_gps=()
++
++find_args=()
++IFS=, read -r -a exts <<<"$TO_EXTS"
++for e in "${exts[@]}"; do
++	[[ ${#find_args[@]} -gt 0 ]] && find_args+=(-o)
++	find_args+=(-iname "*.$e")
++done
++
++if [[ $# -eq 0 ]]; then set -- "$PWD"; fi
++
++while IFS= read -r -d '' export_file; do
++	raw="$(find_raw "$export_file")"
++	if [[ -z "$raw" ]]; then
++		no_raw+=("$export_file")
++		continue
++	fi
++	raw_gps="$(tag "$raw" GPSLatitude)"
++	[[ -z "$raw_gps" ]] && raw_no_gps+=("$raw")
++
++	have_date="$(tag "$export_file" DateTimeOriginal)"
++	have_gps="$(tag "$export_file" GPSLatitude)"
++	if ! $FORCE && [[ -n "$have_date" ]] && { [[ -n "$have_gps" ]] || [[ -z "$raw_gps" ]]; }; then
++		log_verbose "skip $export_file (already has date)"
++		skipped=$((skipped + 1))
++	elif $DRY_RUN; then
++		log_verbose "would copy $raw -> $export_file"
++	else
++		log_verbose "copy $raw -> $export_file"
++		ow=()
++		if $OVERWRITE; then ow=(-overwrite_original); fi
++		exiftool -q -m "${ow[@]+"${ow[@]}"}" -tagsfromfile "$raw" \
++			-exif:all -gps:all -xmp:all \
++			--Orientation --ExifImageWidth --ExifImageHeight \
++			--ThumbnailImage --PreviewImage --IFD1:all \
++			'-FileCreateDate<DateTimeOriginal' '-FileModifyDate<DateTimeOriginal' \
++			"$export_file"
++		copied=$((copied + 1))
++	fi
++
++	# the export must have GPS afterwards when the RAW had it (dry run audits the current file)
++	if [[ -n "$raw_gps" && -z "$(tag "$export_file" GPSLatitude)" ]]; then
++		export_no_gps+=("$export_file")
++	fi
++done < <(find "$@" -type f \( "${find_args[@]}" \) -print0)
++
++echo "copied: $copied"
++echo "skipped: $skipped"
++echo "NO-RAW: ${#no_raw[@]}"
++echo "RAW-NO-GPS: ${#raw_no_gps[@]}"
++echo "EXPORT-NO-GPS: ${#export_no_gps[@]}"
++for f in ${no_raw[@]+"${no_raw[@]}"}; do echo "NO-RAW $f"; done
++for f in ${raw_no_gps[@]+"${raw_no_gps[@]}"}; do echo "RAW-NO-GPS $f"; done
++for f in ${export_no_gps[@]+"${export_no_gps[@]}"}; do echo "EXPORT-NO-GPS $f"; done
++
++if [[ ${#raw_no_gps[@]} -gt 0 || ${#export_no_gps[@]} -gt 0 ]]; then exit 2; fi
+diff --git a/exif-copy.sh b/exif-copy.sh
+deleted file mode 100755
+index febac5c..0000000
+--- a/exif-copy.sh
++++ /dev/null
+@@ -1,76 +0,0 @@
+-#!/usr/bin/env bash
+-## vim: set noet ts=4 sw=4:
+-##
+-## Copy EXIF from JPEG to another format
+-#
+-# This exists because Darktable will produce formats like JPEG-2000.jp2,
+-# JPEGXL.jpl and AVIF.avif files but not export the EXIT properly so if you
+-# export both files, it will copy the tags
+-## ##@author Rich Tong
+-##@returns 0 on success
+-#
+-set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
+-SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
+-DEBUGGING="${DEBUGGING:-false}"
+-VERBOSE="${VERBOSE:-false}"
+-FROM_PREFIX="${FROM_PREFIX:jpeg}"
+-TO_PREFIX="${TO_PREFIX:avif}"
+-DEFAULT_PATH=("$PWD")
+-if ((${#DEFAULT_PATH[@]} > 0)); then FILE_PATH=("${FILE_PATH[@]}:-${DEFAULT_FILE_PATH[@]}"); fi
+-OPTIND=1
+-export FLAGS="${FLAGS:-""}"
+-
+-while getopts "hdvf:t:" opt; do
+-	case "$opt" in
+-	h)
+-		cat <<-EOF
+-			Copy the EXIF data from one filetype $FROM_PREFIX to "$TO_PREFIX"
+-			usage: $SCRIPTNAME [ flags ] [files ... default: ${DEFAULT_PATH[*]}]
+-			flags:
+-				   -h help
+-				   -d $($DEBUGGING && echo "no ")debugging
+-				   -v $($VERBOSE && echo "not ")verbose
+-			                   -f Set from file prefix (default: $FROM_PREFIX )
+-			                   -t Set the prefix to which you should copy the files (default: $TO_PREFIX)
+-		EOF
+-		exit 0
+-		;;
+-	d)
+-		# invert the variable when flag is set
+-		DEBUGGING="$($DEBUGGING && echo false || echo true)"
+-		export DEBUGGING
+-		;;
+-	v)
+-		VERBOSE="$($VERBOSE && echo false || echo true)"
+-		export VERBOSE
+-		# add the -v which works for many commands
+-		if $VERBOSE; then export FLAGS+=" -v "; fi
+-		;;
+-	f)
+-		FROM_PREFIX="$OPTARG"
+-		;;
+-	t)
+-		TO_PREFIX="$OPTARG"
+-		;;
+-	*)
+-		echo "no flag -$opt"
+-		;;
+-	esac
+-done
+-shift $((OPTIND - 1))
+-# shellcheck disable=SC1091
+-if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
+-source_lib lib-util.sh lib-install.sh
+-
+-if (($# > 0)); then
+-	FILE_PATH=("$@")
+-fi
+-
+-log_verbose "Looking for .$FROM_PREFIX files in ${FILE_PATH[*]}"
+-
+-# https://superuser.com/questions/566198/linux-command-find-files-and-run-command-on-them
+-#
+-for SEARCH_PATH in "${FILE_PATH[@]}"; do
+-	# https://itslinuxfoss.com/find-linux-files-extensions/
+-	find "$SEARCH_PATH" -name "*.$FROM_PREFIX" -exec exiftool -tagsfromfile "{}" -exif:all "{}" \;
+-done
+diff --git a/tests/exif-copy-from-raw.bats b/tests/exif-copy-from-raw.bats
+new file mode 100644
+index 0000000..fe1ea20
+--- /dev/null
++++ b/tests/exif-copy-from-raw.bats
+@@ -0,0 +1,116 @@
++#!/usr/bin/env bats
++# exif-copy-from-raw.bats — copy EXIF/GPS/dates from a RAW to its darktable export.
++# A stub exiftool on PATH stands in for the real one, so no images are needed.
++#   FAKE_GPS  space separated basenames that report a GPSLatitude
++#   FAKE_DATE space separated basenames that report a DateTimeOriginal
++#   FAKE_LOG  file the stub appends every copy command to
++
++bats_require_minimum_version 1.5.0
++
++SRC_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
++SCRIPT="$SRC_DIR/exif-copy-from-raw.sh"
++
++setup() {
++	WORK="$(mktemp -d)"
++	STUB="$WORK/stub"
++	mkdir -p "$STUB" "$WORK/pics/darktable_exported"
++	export FAKE_LOG="$WORK/log"
++	: >"$FAKE_LOG"
++	cat >"$STUB/exiftool" <<-'EOF'
++		#!/usr/bin/env bash
++		file="${@: -1}"
++		name="$(basename "$file")"
++		case " $* " in
++		*" -s3 "*)
++			case " $* " in
++			*GPSLatitude*) for n in ${FAKE_GPS:-}; do [[ $n == "$name" ]] && echo "1.5"; done ;;
++			*DateTimeOriginal*) for n in ${FAKE_DATE:-}; do [[ $n == "$name" ]] && echo "2026:12:12 18:01:23"; done ;;
++			esac
++			;;
++		*) echo "$*" >>"$FAKE_LOG" ;;
++		esac
++		exit 0
++	EOF
++	chmod +x "$STUB/exiftool"
++	export PATH="$STUB:$PATH"
++}
++
++teardown() {
++	rm -rf "$WORK"
++}
++
++@test "help exits 0 and shows usage" {
++	run "$SCRIPT" -h
++	[ "$status" -eq 0 ]
++	[[ "$output" == *"usage: exif-copy-from-raw.sh"* ]]
++}
++
++@test "missing exiftool fails with an install hint" {
++	# a PATH with the basics but no exiftool
++	run env PATH="/usr/bin:/bin" "$SCRIPT" "$WORK/pics"
++	[ "$status" -eq 1 ]
++	[[ "$output" == *"brew install exiftool"* ]]
++}
++
++@test "export is matched to the RAW in the same folder" {
++	touch "$WORK/pics/a.ARW" "$WORK/pics/a.heic"
++	FAKE_GPS="a.ARW a.heic" run "$SCRIPT" "$WORK/pics"
++	[ "$status" -eq 0 ]
++	[[ "$output" == *"copied: 1"* ]]
++	grep -q "tagsfromfile $WORK/pics/a.ARW" "$FAKE_LOG"
++}
++
++@test "RAW is found in the parent of darktable_exported" {
++	touch "$WORK/pics/b.arw" "$WORK/pics/darktable_exported/b.heic"
++	FAKE_GPS="b.arw b.ARW b.heic" run "$SCRIPT" "$WORK/pics"
++	[ "$status" -eq 0 ]
++	[[ "$output" == *"copied: 1"* ]]
++	grep -qi "tagsfromfile $WORK/pics/b.arw" "$FAKE_LOG"
++}
++
++@test "dry run changes nothing" {
++	touch "$WORK/pics/c.ARW" "$WORK/pics/c.heic"
++	FAKE_GPS="c.ARW c.heic" run "$SCRIPT" -n "$WORK/pics"
++	[ "$status" -eq 0 ]
++	[[ "$output" == *"copied: 0"* ]]
++	[ ! -s "$FAKE_LOG" ]
++}
++
++@test "export that already has a date and GPS is skipped unless forced" {
++	touch "$WORK/pics/d.ARW" "$WORK/pics/d.heic"
++	export FAKE_GPS="d.ARW d.heic" FAKE_DATE="d.heic"
++	run "$SCRIPT" "$WORK/pics"
++	[[ "$output" == *"skipped: 1"* ]]
++	[ ! -s "$FAKE_LOG" ]
++	run "$SCRIPT" -f "$WORK/pics"
++	[[ "$output" == *"copied: 1"* ]]
++}
++
++@test "-o overwrites in place and default keeps the backups" {
++	touch "$WORK/pics/e.ARW" "$WORK/pics/e.heic"
++	export FAKE_GPS="e.ARW e.heic"
++	run "$SCRIPT" "$WORK/pics"
++	run ! grep -q overwrite_original "$FAKE_LOG"
++	run "$SCRIPT" -o "$WORK/pics"
++	grep -q overwrite_original "$FAKE_LOG"
++}
++
++@test "export with no RAW is reported as NO-RAW" {
++	touch "$WORK/pics/f.heic"
++	run "$SCRIPT" "$WORK/pics"
++	[[ "$output" == *"NO-RAW: 1"* ]]
++}
++
++@test "missing GPS is reported and exits 2" {
++	touch "$WORK/pics/g.ARW" "$WORK/pics/g.heic"
++	run "$SCRIPT" "$WORK/pics"
++	[ "$status" -eq 2 ]
++	[[ "$output" == *"RAW-NO-GPS: 1"* ]]
++}
++
++@test "GPS lost on the export is reported as EXPORT-NO-GPS" {
++	touch "$WORK/pics/h.ARW" "$WORK/pics/h.heic"
++	FAKE_GPS="h.ARW" run "$SCRIPT" "$WORK/pics"
++	[ "$status" -eq 2 ]
++	[[ "$output" == *"EXPORT-NO-GPS: 1"* ]]
++}
+--
+2.98.0

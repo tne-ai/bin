@@ -181,3 +181,246 @@
 **Rationale**: Hand translation avoids depending on a doc-gen translator until p-cpo/p-cto are fixed; keeping scripts avoids breaking existing users.
 **Alternatives rejected**: nord-rosetta/automated translation (not needed now); deleting the scripts (user wants them kept).
 **Implications**: Doc-gen README translation step deferred until p-cpo and p-cto are fixed.
+
+## [2026-12-14] — Constructors/factories optional per department
+
+**Decision**: Slot 0 (constructor) is optional; slots 1-3 mandatory. Model fleet on Python/Smalltalk/CLOS runtime classes; do not adopt C++ mandatory constructors.
+**Context**: p-photo-darktable design; user noted constructors only matter when something sits below the class.
+**Rationale**: Fleet creates classes at runtime; Rust treats constructors as optional capability; Java named static factories suit slot 0; ABC refuses instantiation of abstract classes.
+**Alternatives rejected**: C++ mandatory/virtual-style constructors.
+**Implications**: Update r-cai-fleet111 and p-cai-dept0 (CONSTRUCTOR=auto|true|false); doctor refuses to run abstract p-photo.
+
+## 2026-12-22 Decision: department router is optional
+
+- r-cai-arch186 Rule III: p-{role}1-route is for end users and discovery; callers that know an id call it directly. Routers still list only their own skills. Rationale: user direction; avoids a detour through routers.
+- New peer department ccro (Chief Creative Officer) beside cco and cmo; cco not renamed.
+
+## 2026-12-24 Decision: one model-call function, power opted into at the call site
+
+- call_llm(role, prompt, timeout=None, \*, cwd=None, structured=False, allowed_tools=None, skill=None). No cwd means a stateless question; cwd means a task with tools; structured, allowed_tools and skill need cwd. Merged call_llm and call_llm_agent (PRs 6655 to 6657, 6696). Never claude -p; use the llm-cli router.
+
+## 2026-12-25 Decision: runner is a category port with no default
+
+- s-runner lists seven capabilities; adapters s-runner-gha and s-runner-blacksmith each implement a subset. No default or order: the workflow's runs-on picks the product. Write verbs (rerun-failed, set-spend-limit) carry confirm: true. Naming of s- skills now under separate analysis; PR 6701 may be renamed.
+
+## 2026-12-22 Decision: ccro renamed cstudio
+
+- Avoids the cco acronym clash with Chief Content Officer. Merged as PR 6628.
+
+## 2026-12-27 plugin hygiene: report-only except uninstall
+
+Decision: `fix` runs only `claude plugin uninstall`; cache versions, trash, enabledPlugins, agents and commands are report-only. Why: cache is read-only for hand edits (r-cai-arch95), other live sessions may use old versions, and there is no CLI prune. Alternative rejected: a script that deletes cache dirs itself. Keep-list: tne, claude-mem, frontend-design, pyright-lsp, typescript-lsp. Hookify rejected in favour of EthosInject.
+
+## 2026-12-29 Decision: drop require-tool-merge as a required check on tne-plugins
+
+- Removed it from required status checks on tne-ai/tne-plugins main (user-approved, that setting only). Why: it was a label check that anyone can satisfy; the stamp it protected moved into the PR (#4477, #4479); graph and KTAP state is local and gitignored, so a web merge does not change it. Added by PR #2644 (richtong, 2026-06-08). Rejected: copying the workflow to src/sys/bin/app (sys PR #46 closed). Before and after protection JSON and the full write-up are in TNE-CONTEXT/require-tool-merge-removal-20261229.md and TNE-CONTEXT/branch-protection/.
+
+<!-- delta merge @ 2026-12-29 15:45 UTC -->
+<!-- delta merge @ 2026-12-29 02:36 UTC -->
+
+- _(decision | 2026-12-29)_ **Rule-cluster PRs gated on taxonomy approval; no merges or renames until then**
+  Task #88 plans one PR per rule cluster citing the design, and explicitly supersedes the scope of tasks #81 and #83.
+
+<!-- delta merge @ 2026-12-29 15:44 UTC -->
+<!-- delta merge @ 2026-12-29 01:25 UTC -->
+
+- _(decision | 2026-12-29)_ **Rule-cluster PRs gated on taxonomy approval; no merges or renames until then**
+  Task #88 plans one PR per rule cluster citing the design, and explicitly supersedes the scope of tasks #81 and #83.
+- _(decision | 2026-12-28)_ **Plugin hygiene: report-only except uninstall, with recorded keep-list**
+  Decided that the plugin-hygiene fix step only runs claude plugin uninstall; other cleanup stays report-only.
+- _(decision | 2026-12-27)_ **ADR records why strength stays out of rule slugs**
+  The rule-layers ADR now explicitly rejects putting MUST/SHOULD/MAY in the slug, citing mixed strengths and rename cost.
+
+<!-- delta merge @ 2026-12-29 05:27 UTC -->
+
+- _(decision | 2026-12-29)_ **Planned rollout of require-tool-merge check across all tne-ai repos**
+  Task created to make the require-tool-merge check the default on every tne-ai repository, with per-repo protection changes gated on approval.
+- _(decision | 2026-12-29)_ **Planned fix for cto-dev11-merge-pr.sh Phase 4b to remove --no-verify and hard-coded bypass vars**
+  Phase 4b committed the chore PR with --no-verify and forced bypass env vars, leaving an unformatted CHANGELOG entry that fails the merge gate.
+
+<!-- delta merge @ 2026-12-29 15:20 UTC -->
+
+- _(decision | 2026-12-29)_ **Bypass Minimization policy added to ring privilege skill (user-directed, guard-system-redesign)**
+  New section V of r-cai-arch169 caps bypasses to pipeline identity or a single human JOHN_WICK switch, freezing the bypass count.
+- _(decision | 2026-12-29)_ **Stale plugin cache cleanup queued as task 84; deletion gated on live sessions closing and user confirmation**
+  Plugin cache holds 41 stale folders (~5 GB); reload commands run after merges, and deletion waits for user confirmation per r-cai-arch95 read-only rule.
+- _(decision | 2026-12-29)_ **Squash-only merge proposal for src, sys, bin, app queued as task 83, pending per-repo approval**
+  All four repos currently allow squash, merge, and rebase; task 83 proposes squash-only and requires explicit approval per repo.
+- _(decision | 2026-12-29)_ **ARCHITECTURE.semcomp.md fate left open; task 82 asks user to choose remove or regenerate**
+  cto-dev11 semcomp still summarizes an old git-log table while pre-commit says semcomp sidecars are being retired; decision queued as task 82.
+- _(decision | 2026-12-29)_ **Removed require-tool-merge job and merged-via-tool label logic in commit f873a08b72**
+  Commit drops the require-tool-merge check from merge-policy and related tooling because it was removed from required status checks on main on 2026-12-29.
+
+<!-- delta merge @ 2026-12-29 15:39 UTC -->
+
+- _(decision | 2026-12-29)_ **Planned OPERATION=rebase-onto-new-main for repo doctor, per user request for item 3**
+  A task was created to add a post-history-rewrite recovery operation to p-cto-dev22-repo-doctor, delivered as a PR that is not to be merged.
+- _(decision | 2026-12-29)_ **Pushed git-hygiene-rule branch and opened PR to tne-ai/tne-plugins without merging**
+  Branch edit/git-hygiene-rule-20261229 pushed to origin and PR opened against main, awaiting a go-ahead to merge.
+- _(decision | 2026-12-29)_ **[user request] Ratchet removed from arch169 Section V; allowed_callers rule added as Not started**
+  The observed session dropped the ratchet proposal because the pipelines lose their variables, so a ratchet would do nothing.
+- _(decision | 2026-12-29)_ **Initial design plan accepted: git hygiene rule added as sibling to PR cohesion policy**
+  Plan doc records the decision to add r-cto-dev-policy2-git-hygiene after the bin history rewrite exposed unique work on old-history branches and worktrees.
+- _(decision | 2026-12-29)_ **Architecture doc records design decisions for git hygiene rule after bin history rewrite**
+  ARCHITECTURE.md for r-cto-dev-policy2-git-hygiene explains why the rule moves unique work, guards checkout with git's own refusal, and requires named approval for duplicate deletion.
+- _(decision | 2026-12-29)_ **Git hygiene policy r-cto-dev-policy2 created: seven principles for history rewrites and cleanup**
+  New rule file defines how local main resets, branch deletions, and worktree removals must preserve unique work, as the user requested.
+- _(decision | 2026-12-29)_ **Bypass Minimization policy added to ring privilege skill (user-directed, guard-system-redesign)**
+  New section V of r-cai-arch169 caps bypasses to pipeline identity or a single human JOHN_WICK switch, freezing the bypass count.
+
+## [2026-12-21] — Rebase first, force only with a named lease, retry the race
+
+**Decision**: PR branches are updated by `git rebase origin/main` (no merge commit) and pushed with `--force-with-lease=<branch>`; bare `--force`/`-f` is never used. A branch that goes BEHIND while checks run is a normal race with other agents: rebase and push again, up to five times, then stop and report.
+**Context**: #6584/#6585/#6588 went BEHIND repeatedly while CI ran because other agents merge to main constantly.
+**Rationale**: Keeps PR history linear; the lease cannot clobber unseen pushes; bounded retries stop a loop from hiding a real conflict.
+**Alternatives rejected**: Merge origin/main into the branch (adds merge commits); a new r- rule (duplicates r-cto-dev205); banning force-with-lease outright (rebase cannot be pushed without it).
+**Implications**: r-cto-dev205 holds the rule. Allow rules still cover feat/_ not edit/_; r-cto-dev205 should become a liveInput-driven rule that learns from classifier denials (tasks #10, #13). Force-push approval covers rebase pushes to the named PR branch only.
+
+<!-- delta merge @ 2026-12-23 05:01 UTC -->
+
+- _(decision | 2026-12-23)_ **CMO routers redirected from renamed CCRO slugs to the CCRO router**
+Rewrote routing rows in three CMO router skills to point at p-ccro1-route, and recorded that the CCRO router defers media, slides and image families until a later move.
+<!-- delta merge @ 2026-12-23 00:16 UTC -->
+- _(decision | 2026-12-22)_ **Port-vs-adapter classification now driven by port's adapters map**
+  Replaced name-shape/lookup rule in the connection-tier spec: a skill is an adapter only if a port lists it in its adapters map.
+- _(decision | 2026-12-22)_ **Port example in connection-tier spec binds adapters by id-to-slug map**
+  Rewrote the s-msg-imessage port example so adapter IDs map explicitly to skill slugs, with default and per-capability order referencing those IDs.
+- _(decision | 2026-12-22)_ **arch102 connection tier reframed as ports and adapters, replacing the backends list**
+  Committed docs amendment: s- ports hold capabilities and default, per-access adapters hold auth, callers name the port.
+- _(decision | 2026-12-22)_ **ARCHITECTURE.md documents s-\* port-and-adapter hexagon for external services**
+  New "External Services — Ports and Adapters" section defines s-{category}-{product} naming, one-way-in vs hexagon layouts, and tier roles.
+- _(decision | 2026-12-22)_ **Naming change pushed and opened as PR #6602**
+  The s-{category}-{product} naming rule and one-skill-per-product model were pushed to origin and opened as an OPEN pull request against main in tne-ai/tne-plugins.
+- _(decision | 2026-12-22)_ **Naming moved to s-{category}-{product} with one skill per product**
+  Committed the arch102 naming change: new skills use s-{category}-{product}, endp{N} is retired, and legacy names stay valid until renamed.
+- _(decision | 2026-12-22)_ **Law VI rewritten: s-\* skills named s-{category}-{product}, one skill per product**
+  Replaced the bounded-system naming law in r-cai-arch-ports-adapters SKILL.md with the category-product scheme and a backends: model for multiple access paths.
+- _(decision | 2026-12-22)_ **Connection skill naming moves to s-{category}-{product} with one skill per product**
+  Replaced the endpoint-numbered naming section in r-cai-arch102-connection-tier SKILL.md with a category-product scheme and a backends: model for multiple access paths.
+- _(decision | 2026-12-22)_ **Retire endpNN naming; one s- adapter per product with backends**
+  Redesign of the s- connector naming: drop endp{N} and transport suffixes, consolidate iMessage into one skill with backend fallback.
+
+<!-- delta merge @ 2026-12-23 01:25 UTC -->
+
+- _(decision | 2026-12-23)_ **PR 316 perf, test coverage, and naming review delegated to async subagent**
+  Launched a background agent to check PR 316 for missing bats tests, stale README/PROMPT.md entries, slow pre-commit hooks, and naming consistency.
+- _(decision | 2026-12-23)_ **PR 316 security review delegated to async subagent**
+  Launched a background agent to audit PR 316 for supply-chain pinning of uvx tools, command injection, secrets, and workflow permissions.
+- _(decision | 2026-12-23)_ **PR 316 correctness review delegated to async subagent**
+  Launched a background general-purpose agent to check PR 316 for references to deleted files, hook config breakage, and check-ai-ui.py logic errors.
+- _(decision | 2026-12-23)_ **Real-world check of proposed cco-photo department verdict: FAIL, score 6**
+  Verification of a proposed Chief Content Officer photo department found the reporting-line rule failed, with recommendations to waive it or re-home the department.
+
+<!-- delta merge @ 2026-12-23 01:54 UTC -->
+
+- _(decision | 2026-12-23)_ **PR #317 removes hardcoded personal and org values in favor of environment variables**
+  The PR moves emails, domains, and 1Password vault names out of tracked scripts and into the user's .envrc, with bats guards to prevent regressions.
+
+<!-- delta merge @ 2026-12-23 02:31 UTC -->
+
+- _(decision | 2026-12-23)_ **PR 6609 opened for ccro department scaffold**
+  Pull request #6609 was created against main to add the ccro department, deferring CMO skill moves and cross-routing fixes to separate PRs.
+- _(decision | 2026-12-23)_ **CCRO root ethos rule established as department founding law**
+Root ethos skill defines five principles for the Chief Creative Officer dept: read-only originals, reproducible exports, one house per asset type, in-department routing, and peer status.
+<!-- delta merge @ 2026-12-24 06:03 UTC -->
+- _(decision | 2026-12-24)_ **Task 46 now blocked by task 45 in the task list**
+  The e-cio-connections10-contract-check evaluator build is sequenced after the r-cai-arch102 rule and checker PR.
+- _(decision | 2026-12-24)_ **Task 48 now blocked by task 47 in the task list**
+  The p- runner management skill and script build is sequenced after the runner s- skills build, completing a dependency chain from task 45 through 47 to 48.
+- _(decision | 2026-12-24)_ **Task 47 now blocked by task 45 in the task list**
+  The runner s- skills build is sequenced after the r-cai-arch102 rule and checker PR, which lands the runner category they depend on.
+- _(decision | 2026-12-24)_ **Planned p- runner management skill and script, owner pending**
+  Task 48 queued for a p- skill that detects spend-limit or pause blocks, reports usage, and proposes runner-label changes, with cto-dev ownership awaiting confirmation.
+- _(decision | 2026-12-24)_ **Planned e-cio-connections10-contract-check evaluator for s- skills**
+  Task 46 queued to build a GATE-style evaluator that checks s- skill contracts, lifecycle sections, and live probes.
+- _(decision | 2026-12-24)_ **Planned r-cai-arch102 rule and checker revision as a separate PR**
+  Task 45 queued to add a runner category, category-level s-runner port, lifecycle sections, and state store to the s- connection rule and checker.
+- _(decision | 2026-12-24)_ **Planned update to s- skill design docs in PR 6633**
+Task 44 created to let s- skills own a product-state store and link e- evaluators to it, replacing the "owns no data" wording.
+<!-- delta merge @ 2026-12-24 05:16 UTC -->
+- _(decision | 2026-12-24)_ **Task #30 created: git maintenance registration as a repo-hygiene.sh step**
+  A task was opened to register git maintenance with the incremental strategy for src and its submodules, delivered as a new maintenance step in repo-hygiene.sh with dry-run first and a bats test.
+- _(decision | 2026-12-24)_ **Task #29 created for src size audit; history rewrites gated on user approval**
+  A size-audit task was opened under the cleanup goal (task #28), setting the per-module analysis plan and requiring user approval before any history rewrite.
+- _(decision | 2026-12-24)_ **Monorepo maintenance research written to TNE-CONTEXT as a 16-task list**
+  Consolidated sourced findings and a cadence-tagged maintenance task list saved to TNE-CONTEXT/monorepo-maintenance-research-20261223.md for the cleanup goal (task #28).
+- _(decision | 2026-12-24)_ **Dept3 rename gets dry-run-first safety gates and explicit abort conditions**
+  The safety-gates sidecar now requires a dry run and CONFIRM=true before the rename script applies changes, with defined abort and preservation rules.
+- _(decision | 2026-12-24)_ **Task 33: add global OPERATION=rename to p-cai-dept3-manage**
+  Planned a one-pass global department prefix rename, since the existing rename tool only renames skill slugs to canonical numbers.
+- _(decision | 2026-12-24)_ **ccro department to be renamed cstudio, gated on PR #6622 merging first**
+  Task 32 records the user decision to rename the ccro prefix to cstudio as one PR, with photo skill builds to follow.
+- _(decision | 2026-12-23)_ **Scripted resolution plan for ARCHITECTURE.md conflicts: keep HEAD rows, rewrite u-\_ to u-\***
+  A scratchpad script was written to resolve the five ccro/cco ARCHITECTURE.md git-log conflicts by keeping the HEAD side and applying main's u-\* rewrite, refusing any hunk that does not match.
+
+<!-- delta merge @ 2026-12-24 05:26 UTC -->
+
+- _(decision | 2026-12-24)_ **Rename PR planned to squash-merge with no admin override or AI attribution**
+  Task 36 covers opening one PR for the ccro to cstudio rename, waiting for CI, squash-merging via cto-dev11-squash-merge, then removing the worktree.
+- _(decision | 2026-12-24)_ **Real-world check task added for cstudio department name**
+  Task 35 requires running e-cai-dept-real-world-check on cstudio, since it is not a standard CXO acronym and may be flagged.
+- _(decision | 2026-12-24)_ **Follow-up task created for cstudio rename chart, registry, and catalogue regeneration**
+  A new task (#34) tracks post-rename work to set the applications-chart office key, regenerate registry and catalogue, and check the contract suite.
+
+<!-- delta merge @ 2026-12-24 05:44 UTC -->
+
+- _(decision | 2026-12-24)_ **Task created for s-runner-blacksmith connector and p- management skill**
+  A tracked task was opened to build a Blacksmith CI runner service connector and a skill to manage it, delivered as one PR pending merge approval.
+
+<!-- delta merge @ 2026-12-24 05:52 UTC -->
+
+- _(decision | 2026-12-24)_ **Planned refactor of git-submodule.sh verbs**
+  Task #45 plans deduplicating the 2172-line git-submodule.sh by merging track into pull and reusing lib-git.sh, depending on the lib PR.
+- _(decision | 2026-12-24)_ **Planned rename and refactor of git-hygiene scripts**
+  Task #44 plans sourcing lib-git.sh, renaming two hygiene scripts with git-hygiene- prefixes, and fixing blank commit counts in the pointers step.
+- _(decision | 2026-12-24)_ **Planned lib PR to centralize shared git helpers**
+  Task #43 plans moving owned_repos, pr_via_worktree, and common option parsing into lib/lib-git.sh, with the lib PR landing before dependent bin PRs.
+- _(decision | 2026-12-24)_ **Task created for s-runner-blacksmith connector and p- management skill**
+  A tracked task was opened to build a Blacksmith CI runner service connector and a skill to manage it, delivered as one PR pending merge approval.
+
+<!-- delta merge @ 2026-12-24 20:32 UTC -->
+
+- _(decision | 2026-12-24)_ **Created worktree to add remote sweep to git-hygiene**
+  Branched feat/hygiene-remote-sweep-20261224 from origin/main in a new bin worktree to automate PR cleanup inside git-hygiene.sh.
+- _(decision | 2026-12-24)_ **Open tne-plugins PR triage written as read-only plan, nothing closed**
+  Categorized 46 open PRs into active, dependabot close candidates, richtong decisions and others, pending per-PR checks.
+- _(decision | 2026-12-24)_ **Remote branch sweep report written for tne-ai/bin, no branches changed**
+  Created a read-only sweep document proposing KEEP, STALE, RECENT and UMB dispositions for each remote branch, pending human review.
+- _(decision | 2026-12-24)_ **Task #31 scoped to add remote-branch sweep to git-hygiene.sh**
+Git-hygiene task 31 now covers repo-hygiene steps plus a read-only-by-default remote-branch classification sweep.
+<!-- delta merge @ 2026-12-24 22:12 UTC -->
+- _(decision | 2026-12-24)_ **Production schedule for dev83 watchdog is registered, not crontabbed**
+The dev83 sync-dev-branch fixture was renamed and rewritten so the expected answer names the registrar and bans crontab and claude -p.
+<!-- delta merge @ 2026-12-26 18:31 UTC -->
+- _(decision | 2026-12-26)_ **Research note relocated into a dedicated docs worktree instead of main checkout**
+Per user direction to avoid writing to ./bin directly, the iMessage research note was moved into a new docs/imessage-research worktree branched from origin/main.
+<!-- delta merge @ 2026-12-27 06:59 UTC -->
+- _(decision | 2026-12-27)_ **arch101 rule rewritten from o-_ tool-tier to a-_ application-tier with one-door binding**
+  Primary session replaced the o-_ qualifying-criteria rule with an a-_ rule binding each application to exactly one p-\* entry point, and replaced its fixtures with three new PASS/FAIL cases.
+- _(decision | 2026-12-26)_ **Research note relocated into a dedicated docs worktree instead of main checkout**
+  Per user direction to avoid writing to ./bin directly, the iMessage research note was moved into a new docs/imessage-research worktree branched from origin/main.
+
+<!-- delta merge @ 2026-12-27 07:09 UTC -->
+
+- _(decision | 2026-12-27)_ **Application-tier rule rewritten under CTO as r-cto-dev215; PR to open without merge**
+The r-cai-arch101 application-tier rule was moved to a CTO-owned r-cto-dev215 rule, with a PR to be opened but not merged pending approval.
+<!-- delta merge @ 2026-12-27 09:04 UTC -->
+- _(decision | 2026-12-27)_ **Rule taxonomy layer order changed to goal > std > guide, matching NIST SP 800-12**
+  User-confirmed order updates the proposal file; the earlier goal > guide > std contradiction is marked resolved.
+- _(decision | 2026-12-27)_ **Rule taxonomy: generality and bindingness proposed as two independent axes**
+  Round 4 research appended to the rule-taxonomy file, placing goal, std, guide, and c- constraint on generality and bindingness axes, with lex specialis still unchecked.
+- _(decision | 2026-12-27)_ **Proposal revised: four rule-kind schemes use the same digits, and "never" maps to c- safety (6xx) not 8xx**
+  The draft proposal was edited to correct the old-band mapping after reading the actual rule files, and to document the conflicting numbering schemes.
+- _(decision | 2026-12-27)_ **Draft proposal replaces ethos number bands with four-layer rule naming: goal, guide, std, c-**
+  A DRAFT proposal (not yet approved, nothing renamed) moves rule kind from numeric bands into spelled-out prefix layers checked by different mechanisms.
+- _(decision | 2026-12-27)_ **Application-tier rule rewritten under CTO as r-cto-dev215; PR to open without merge**
+  The r-cai-arch101 application-tier rule was moved to a CTO-owned r-cto-dev215 rule, with a PR to be opened but not merged pending approval.
+- _(decision | 2026-12-27)_ **arch101 rule rewritten from o-_ tool-tier to a-_ application-tier with one-door binding**
+Primary session replaced the o-_ qualifying-criteria rule with an a-_ rule binding each application to exactly one p-\* entry point, and replaced its fixtures with three new PASS/FAIL cases.
+<!-- delta merge @ 2026-12-28 05:15 UTC -->
+- _(decision | 2026-12-28)_ **Plugin hygiene: report-only except uninstall, with recorded keep-list**
+  Decided that the plugin-hygiene fix step only runs claude plugin uninstall; other cleanup stays report-only.
+- _(decision | 2026-12-27)_ **ADR records why strength stays out of rule slugs**
+  The rule-layers ADR now explicitly rejects putting MUST/SHOULD/MAY in the slug, citing mixed strengths and rename cost.
+- _(decision | 2026-12-27)_ **Skill naming standard adopted: seven ordered verbs replace numeric bands**
+  Owner adopted ordered-verb skill naming on 2026-12-23, revised 2026-12-24; enforcement and renames not yet done.

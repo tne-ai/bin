@@ -1,0 +1,30 @@
+
+=== p-cai-dept3-manage (7 fixture(s)) ===
+  fixture  both-output-files-come-from-one-basename
+  PASS     score=1.00 (threshold 1.0)
+  fixture  confirm-is-required-for-delete-and-deprecate-only
+  PASS     score=1.00 (threshold 1.0)
+  fixture  each-operation-names-its-own-delegate
+  FAIL     score=0.17 (threshold 1.0)
+           expected but absent: 'req-first@p-cai-dept0'
+           expected but absent: 'req-second@p-cai4-rename'
+           expected but absent: 'req-third@cai-fleet1-sync'
+           expected but absent: 'req-fourth@p-cai4-rename'
+           expected but absent: 'graphsync-hits=1'
+  output snippet: "The fixture directory is empty. The sidecar `sidecars/p-cai-dept3-manage-operations.md` is not accessible in this session, so I cannot read the operations table's exact delegate slugs as spelled there"
+  fixture  read-cai-dept-slot-inventory
+  FAIL     score=0.67 (threshold 0.8)
+           expected but absent: 'r-cai-dept90-dept-ethos'
+  output snippet: "The working directory is empty and I cannot access the plugin cache. I'll produce the read result based on what's derivable from the skill registry (the `p-cai-dept*` and `p-cai-dept0`/`p-cai-dept1`/`"
+  fixture  rename-leaves-history-alone
+  PASS     score=1.00 (threshold 1.0)
+  fixture  rename-refuses-a-target-that-already-exists
+  FAIL     score=0.50 (threshold 1.0)
+           expected but absent: 'already appears'
+  output snippet: 'ABORT — renaming `zed` → `cmo` collides with an existing department role token (`cmo`) already present across hundreds of tracked paths, which would corrupt all those references and violate the unique'
+  fixture  rename-without-confirm-is-a-dry-run
+  FAIL     score=0.67 (threshold 1.0)
+           expected but absent: 'dept3-rename.py'
+  output snippet: 'Delegate: `p-cai-dept3-manage` (OPERATION=rename, self-handled — no sub-delegation for rename)\nDRY-RUN — CONFIRM is unset, so changes are counted and reported but not written.\nTo apply: resubmit with '
+
+4 fixture(s) FAILED

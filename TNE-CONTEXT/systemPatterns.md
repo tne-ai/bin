@@ -835,3 +835,60 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
   Dedicated git push --delete for 5 superseded branches backgrounded as task b6kyet34n without result
 - _(discovery | 2026-10-06)_ **Remote branches for 5 superseded worktrees still exist on origin**
   Background task deleted local branches but remote deletion failed or was skipped
+
+<!-- delta merge @ 2026-12-29 15:45 UTC -->
+
+- _(discovery | 2026-12-29)_ **Local main matches origin/main; 27 bin worktrees hold unmerged branches, most with no PR**
+  Survey of /Users/rich/ws/git/src/bin found local main already equal to origin/main, while many feature and umb branches remain unmerged.
+- _(discovery | 2026-12-29)_ **install-nvim.sh conflict: HEAD keeps npm neovim node provider, commit 367079b replaces it with pynvim/pip guidance**
+  Inspecting the conflict markers shows the two sides diverge on how the neovim Python and node providers are installed.
+- _(discovery | 2026-12-29)_ **rich-nbin has two unique commits: install-ai.sh OpenClaw setup and ruff-lsp removal from install-nvim.sh**
+  Two commits on origin/rich-nbin not in origin/main, touching install-ai.sh and install-nvim.sh; b00ca8c already merged to main.
+- _(discovery | 2026-12-29)_ **Verified feat/claude-actions-secret-20261229 test and lint, and noted two remote branches diverged from local**
+  Bats tests pass 5/5 and shellcheck is clean for install-ai-auth.sh; docs branch matches remote while feat/hygiene-remote-sweep-20261224 has diverged.
+- _(discovery | 2026-12-29)_ **repo-doctor skill inputs, operations, and fixture format mapped from SKILL.md and SKILL.semcomp.md**
+  Read-only inspection of the p-cto-dev22-repo-doctor skill to understand its diagnose/fix operations and test fixtures before editing.
+- _(discovery | 2026-12-29)_ **p-cto-dev22-repo-doctor on main: single skill for branch/worktree and open-PR hygiene**
+  The repo-doctor SKILL.md on origin/main consolidates prune-branches and triage-open-prs into one diagnose/fix skill that never merges PRs.
+- _(discovery | 2026-12-29)_ **Bulk-mode PR pipeline defines rename operation for skills (git mv, frontmatter update, cross-ref scan)**
+  The p-cto-dev2 edit-and-PR execution doc specifies how bulk manifests rename skill artifacts, including a staleness check and a RENAME_STRICT option.
+- _(discovery | 2026-12-29)_ **Git hygiene bats suite passes 16 of 16 after rerun, including github-sweep branches and -P draft-PR cases**
+  Verification run of tests/git-hygiene.bats succeeded; sweep script names grepped in README and Makefile for stale references.
+- _(discovery | 2026-12-29)_ **Bats test file has missing closing brace in the extern/ test; github-sweep test merged in**
+  Inspecting the seam of the merged tests/git-hygiene.bats shows the extern/ submodule test is never closed before the github-sweep branches test begins.
+- _(discovery | 2026-12-29)_ **Install tier feature (ab5a357) already landed on origin/main as commit 62bbd4b**
+  Grep of origin/main shows INSTALL_TIER and the -T option are present in install.sh, so the earlier DIFFERS result reflects a re-applied equivalent commit rather than missing work.
+- _(discovery | 2026-12-29)_ **User-requested install-tier commits ab5a357 and 6bfbbb6 do not patch-apply cleanly to origin/main**
+  Dry-run patch test of two remaining install-tier commits against a detached origin/main worktree shows both differ from main.
+- _(discovery | 2026-12-29)_ **Rebase of squashed hygiene commit onto origin/main conflicts in git-hygiene.sh**
+  Rebasing a2aa250 onto origin/main stopped with conflicts; HEAD side adds hooks step and pre-commit install, incoming side adds branches step.
+- _(discovery | 2026-12-29)_ **Shellcheck SC2016 info findings in darktable-install.bats cause the pre-commit failure**
+  Shellcheck on the staged darktable files reports only SC2016 info-level warnings in the test file, which is the likely cause of the pre-commit hook failure.
+- _(discovery | 2026-12-29)_ **direct_skill_create guard removed; its SKILL.md provenance check no longer exists in consolidated config**
+  The strict guard that required p-cai pipeline provenance for new SKILL.md commits was not carried into guard-rules.yaml.
+- _(discovery | 2026-12-29)_ **Guard config comparison: old workflow-guards.yaml vs new guard-rules.yaml differ in several guards**
+  Comparing guard ids and fields shows one guard dropped, one renamed/added, and several pattern or label changes.
+- _(discovery | 2026-12-29)_ **Fleet dedup check for r-cto-dev-policy2-git-hygiene shows no close duplicate**
+  Token-set Jaccard comparison of the new git hygiene rule against existing r-\* rules found no high-overlap match.
+- _(discovery | 2026-12-29)_ **Git-hygiene rule fixtures pass and ethos index rebuilt in worktree**
+  Verified the new r-cto-dev-policy2-git-hygiene rule's three fixtures pass after rebuilding the ethos index in the git-hygiene-rule worktree.
+- _(discovery | 2026-12-29)_ **PR-cohesion rule doc set layout and principles I–IX, including rename history from r-cto99**
+  Read the sibling rule's ethos file, README, CHANGELOG, ARCHITECTURE, and plan files to confirm the doc-set format for the new git hygiene rule.
+- _(discovery | 2026-12-29)_ **Sibling rule r-cto-dev-policy1-pr-cohesion provides template structure for new git hygiene rule**
+  Read the PR cohesion rule's SKILL.md and fixture layout to use as a template for the planned git hygiene r- rule.
+- _(discovery | 2026-12-29)_ **Ethos skill manage-steps requires r-cai96-skill-naming validation and OSS evaluation gate for library recommendations**
+  The p-cai-ethos3 manage-steps procedure fails fast on invalid skill names and blocks library-specific recommendations lacking an OSS evaluation verdict.
+- _(discovery | 2026-12-29)_ **Existing git worktree and repo-ownership rules found while planning new git hygiene rule**
+  Before adding an r- git hygiene rule, the session created a fresh worktree from origin/main and listed the overlapping git-related rules already in the tne-plugins repo.
+- _(discovery | 2026-12-29)_ **Rebase of two umb commits onto origin/main: gitlint rejects a 85-char commit body line**
+  The rebase script re-created the two unique umb commits on main; gitlint failed on one line over the 80-character limit.
+- _(discovery | 2026-12-29)_ **Existing ratchet hook in pre-commit config; ADR files live in TNE-CONTEXT/eng and plugin skills; SECURITY.md references workflow-guards.yaml**
+  Inspected the pre-commit ratchet entries, located ADR-related files, and found a SECURITY.md checklist item tied to workflow-guards.yaml.
+- _(discovery | 2026-12-29)_ **Workflow-guards referenced across plugin config, lib, skills and docs; ratchet precedents found in pre-commit config and static-analysis skill**
+  Repo-wide grep located workflow-guards references, existing doc and plan files, and prior ratchet examples in the tne worktree.
+- _(discovery | 2026-12-29)_ **Saved TNE-CONTEXT edits conflict with reset main; patch does not reapply cleanly**
+  After resetting local main to origin/main, the 104-line TNE-CONTEXT patch fails to apply to four context files.
+- _(discovery | 2026-12-29)_ **Local main has 78 patch-unique commits vs origin/main, but only one subject is absent from origin/main**
+  Checked local main against origin/main using git cherry and subject comparison before syncing main to the remote.
+- _(discovery | 2026-12-29)_ **Guard system forgeable env vars catalogued; redesign proposed around caller identity**
+  Design note lists every bypass variable the guard layers trust, why they are forgeable, and a four-PR migration to a single allowed-caller identity.
