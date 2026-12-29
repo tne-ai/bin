@@ -60,8 +60,12 @@ fi
 
 # --- OpenClaw onboarding ---
 log_verbose "OpenClaw setup"
-log_verbose " run claude setup-token and copy the OAUTH token and paste in next"
+# Claude OAuth tokens no longer work with OpenClaw (blocked Jan 2026), so use
+# Kimi K2.5 (free on OpenClaw) and DashScope (Qwen Coding Plan, fixed cost)
+log_verbose "Configure Kimi K2.5 and DashScope as providers"
 if command -v openclaw >/dev/null 2>&1; then
+	openclaw models auth login --provider kimi
+	openclaw setup dashscope
 	openclaw onboard --install-daemon
 else
 	log_verbose "openclaw not found, skipping onboard"
