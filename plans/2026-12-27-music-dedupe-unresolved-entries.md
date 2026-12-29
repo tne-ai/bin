@@ -6,6 +6,15 @@ Status: accepted 2026-12-27, built 2026-12-28 (`delete_if_identical` on the `unr
 
 Music holds entries with no kind, no duration and no bit rate. The Time column shows
 "Continuous" for them, and most have no name, artist or album in the scripting data either.
+
+Correction 2026-12-28: this describes two different kinds of entry. 108 of the blank-kind entries
+are Apple Music catalog songs (cloud status `subscription`) that are already downloaded as a
+`.movpkg` stream package (about 29 MB each, with `boot.xml`, `root.xml` and a `Data` folder). The
+scripting interface reports no kind or length for a stream, which is why the Time column shows
+"Continuous". They are not "not loaded", have no other copy, and the dry run of 2026-12-28 marks
+none of them DELETE. The rest (about 150) are old `matched` and `uploaded` entries, the ones this
+ADR deletes when an identical normal track exists. Music's scripting interface rejects `download`
+(Message not understood); only the Download button in the app downloads.
 `remove-music-duplicates.yaml` protects them (rule `unresolved`, `kind: "^$"`) because the
 script cannot rank what it cannot read, so they stay in the library as duplicates.
 
