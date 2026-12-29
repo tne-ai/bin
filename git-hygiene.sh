@@ -60,7 +60,7 @@ die() {
 }
 ROOT="$(git -C "$UMBRELLA" rev-parse --show-toplevel 2>/dev/null)" || die "not a git repository: $UMBRELLA"
 
-# owned_repos -> "path slug" lines for the umbrella and each org-owned submodule
+# owned_repos -> "path slug" lines for the umbrella and each org-owned submodule (extern/ skipped)
 owned_repos() {
 	local slug org path name url key
 	slug=$(git -C "$ROOT" remote get-url origin | sed 's|.*github.com[:/]||;s|\.git$||')
@@ -71,6 +71,8 @@ owned_repos() {
 		name="${name%.url}"
 		path=$(git -C "$ROOT" config -f .gitmodules --get "submodule.$name.path")
 		slug=$(sed 's|.*github.com[:/]||;s|\.git$||' <<<"$url")
+		# extern/ holds vendored upstream forks: never touch them
+		[[ "$path" == extern || "$path" == extern/* ]] && continue
 		for org in $ORGS; do
 			[[ "$slug" == "$org/"* ]] && printf '%s %s\n' "$ROOT/$path" "$slug"
 		done

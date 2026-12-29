@@ -135,3 +135,14 @@ stub_pre_commit() {
 	run "$SRC_DIR/git-hygiene.sh" -C "$REPO" hooks
 	[[ "$output" == *"clean"* ]]
 }
+
+@test "git-hygiene skips submodules under extern/" {
+	umb="$BATS_TEST_TMPDIR/umb"
+	mkdir -p "$umb" && git -C "$umb" init -q
+	git -C "$umb" remote add origin https://github.com/tne-ai/umb-test.git
+	printf '[submodule "extern/up"]\n\tpath = extern/up\n\turl = https://github.com/tne-ai/up.git\n[submodule "lib"]\n\tpath = lib\n\turl = https://github.com/tne-ai/lib.git\n' >"$umb/.gitmodules"
+	run bash -c "source <(sed -n '/^owned_repos()/,/^}/p' '$BATS_TEST_DIRNAME/../git-hygiene.sh'); ROOT='$umb' ORGS='tne-ai'; owned_repos"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"tne-ai/lib"* ]]
+	[[ "$output" != *"extern"* ]]
+}
