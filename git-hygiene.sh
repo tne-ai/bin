@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
-## git-hygiene.sh -- keep the whole repo tree clean: submodules, pre-commit, dependabot, baseline, pointers
+## git-hygiene.sh -- keep the whole repo tree clean: submodules, hooks, pre-commit, dependabot, baseline, pointers
 ##
 ## usage: git-hygiene.sh [-h] [-d] [-v] [-n] [-f] [-C umbrella] [step...]
 ##   -h  print this help
 ##   -d  debug (set -x)
 ##   -v  verbose (pointers: list every commit)
 ##   -n  dry run: report only (this is the DEFAULT)
-##   -f  apply: open PRs, queue merges
+##   -f  apply: open PRs, queue merges, install missing git hooks
 ##   -C  umbrella repo (default: the repo containing the current directory)
-##   step  any of: submodules precommit dependabot baseline pointers (default: all, in that order)
+##   step  any of: submodules hooks precommit dependabot baseline pointers (default: all, in that order)
 ##
 ## A thin orchestrator (r-cto-dev174): it composes git-submodule.sh,
 ## dependabot-merge.sh and bump-submodule-pointers.sh and adds the two missing
 ## pieces, a pre-commit autoupdate and a baseline refresh. Scope is org-owned
 ## repos only (HYGIENE_ORGS, default "tne-ai richtong"); upstream forks are skipped.
-## Every change goes through a throwaway worktree off origin/main and a PR.
+## Every change goes through a throwaway worktree off origin/main and a PR,
+## except the hooks step, which only installs git hooks locally (r-cto-dev181):
+## it reports repos whose pre-commit (and commit-msg or pre-push, when the
+## config uses them) hook is missing, and runs pre-commit install only under -f.
 ## It never pushes to main, never uses --admin, bypass variables or force-push.
 ## Idempotent: with nothing to do each step prints "clean".
 set -ueo pipefail
@@ -48,7 +51,7 @@ while getopts "hdvnfC:" opt; do
 done
 shift $((OPTIND - 1))
 STEPS=("$@")
-[[ ${#STEPS[@]} -gt 0 ]] || STEPS=(submodules precommit dependabot baseline pointers)
+[[ ${#STEPS[@]} -gt 0 ]] || STEPS=(submodules hooks precommit dependabot baseline pointers)
 
 say() { printf '%s\n' "$*" >&2; }
 die() {
@@ -57,7 +60,7 @@ die() {
 }
 ROOT="$(git -C "$UMBRELLA" rev-parse --show-toplevel 2>/dev/null)" || die "not a git repository: $UMBRELLA"
 
-# owned_repos -> "path slug" lines for the umbrella and each org-owned submodule
+# owned_repos -> "path slug" lines for the umbrella and each org-owned submodule (extern/ skipped)
 owned_repos() {
 	local slug org path name url key
 	slug=$(git -C "$ROOT" remote get-url origin | sed 's|.*github.com[:/]||;s|\.git$||')
@@ -68,6 +71,8 @@ owned_repos() {
 		name="${name%.url}"
 		path=$(git -C "$ROOT" config -f .gitmodules --get "submodule.$name.path")
 		slug=$(sed 's|.*github.com[:/]||;s|\.git$||' <<<"$url")
+		# extern/ holds vendored upstream forks: never touch them
+		[[ "$path" == extern || "$path" == extern/* ]] && continue
 		for org in $ORGS; do
 			[[ "$slug" == "$org/"* ]] && printf '%s %s\n' "$ROOT/$path" "$slug"
 		done
@@ -120,6 +125,57 @@ step_submodules() {
 	(cd "$ROOT" && "$SCRIPT_DIR/git-submodule.sh" pull -R && "$SCRIPT_DIR/git-submodule.sh" fix)
 }
 
+# hook_installed FILE -- true when FILE is a hook script written by pre-commit
+hook_installed() { [[ -f "$1" ]] && grep -q 'pre-commit' "$1"; }
+
+# hook_types CONFIG -- the git hook types the config needs, one per line (pre-commit always)
+hook_types() {
+	echo pre-commit
+	grep -Eq 'commit-msg' "$1" && echo commit-msg
+	grep -Eq 'pre-push' "$1" && echo pre-push
+	return 0
+}
+
+# step_hooks -- r-cto-dev181: a repo with .pre-commit-config.yaml must have its hooks installed.
+# Hooks live in the common git dir, so every worktree of a repo shares one install.
+step_hooks() {
+	local path slug cfg dir type missing n=0
+	while read -r path slug; do
+		cfg="$path/.pre-commit-config.yaml"
+		[[ -f "$cfg" ]] || continue
+		if [[ -n "$(git -C "$path" config --get core.hooksPath)" ]]; then
+			say "  $slug: core.hooksPath is set, skipped"
+			continue
+		fi
+		dir=$(git -C "$path" rev-parse --path-format=absolute --git-path hooks)
+		missing=""
+		for type in $(hook_types "$cfg"); do
+			hook_installed "$dir/$type" || missing="$missing $type"
+		done
+		if [[ -z "$missing" ]]; then
+			$VERBOSE && say "  $slug: hooks installed"
+			continue
+		fi
+		n=$((n + 1))
+		if ! $APPLY; then
+			say "  $slug: missing hooks:$missing (-f runs pre-commit install)"
+			continue
+		fi
+		command -v pre-commit >/dev/null || {
+			say "  $slug: missing hooks:$missing, but pre-commit is not installed"
+			continue
+		}
+		for type in $missing; do
+			if (cd "$path" && pre-commit install --hook-type "$type" >/dev/null); then
+				say "  $slug: installed $type hook"
+			else
+				say "  $slug: install of $type failed (continuing)"
+			fi
+		done
+	done < <(owned_repos)
+	[[ $n -gt 0 ]] || say "  clean"
+}
+
 step_precommit() {
 	local path slug
 	while read -r path slug; do
@@ -158,7 +214,7 @@ step_pointers() {
 }
 
 for s in "${STEPS[@]}"; do
-	case "$s" in submodules | precommit | dependabot | baseline | pointers) ;; *) die "unknown step: $s" ;; esac
+	case "$s" in submodules | hooks | precommit | dependabot | baseline | pointers) ;; *) die "unknown step: $s" ;; esac
 	say "== $s"
 	"step_$s"
 done
