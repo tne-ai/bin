@@ -171,6 +171,28 @@ else
 	log_warning "darktable has no x86_64 dmg upstream, skipping"
 fi
 
+# darktable AI models (denoise, raw denoise, upscale, object mask): the default set from
+# the bundled ai_models.json. Each .dtmodel is a zip holding <id>/{config.json,*.onnx};
+# darktable looks in ~/.local/share/darktable/models. Release tag follows major.minor.
+DARKTABLE_AI_TAG="${DARKTABLE_AI_TAG:-release-${DARKTABLE_VERSION%.*}.0}"
+DARKTABLE_AI_MODELS_DIR="${DARKTABLE_AI_MODELS_DIR:-$HOME/.local/share/darktable/models}"
+DARKTABLE_AI_MODELS="${DARKTABLE_AI_MODELS:-denoise-nind rawdenoise-nind upscale-realplksr mask-object-sam21-small}"
+mkdir -p "$DARKTABLE_AI_MODELS_DIR"
+for model in $DARKTABLE_AI_MODELS; do
+	if ! $FORCE && [[ -d "$DARKTABLE_AI_MODELS_DIR/$model" ]]; then
+		log_verbose "darktable AI model $model already installed"
+		continue
+	fi
+	log_verbose "install darktable AI model $model ($DARKTABLE_AI_TAG)"
+	model_zip="$(mktemp -t "$model.XXXXXX")"
+	if ! { curl -fsSL -o "$model_zip" "https://github.com/darktable-org/darktable-ai/releases/download/$DARKTABLE_AI_TAG/$model.dtmodel" &&
+		unzip -qo "$model_zip" -d "$DARKTABLE_AI_MODELS_DIR"; }; then
+		log_warning "failed to install darktable AI model $model from $DARKTABLE_AI_TAG"
+	fi
+	rm -f "$model_zip"
+done
+log_verbose "Enable in darktable: preferences > processing > AI (plugins/ai/enabled)"
+
 if [[ -v DXO_VERSION ]]; then
 	log_verbose "install DXO from $DXO_URL"
 	download_url_open "$DXO_URL"
