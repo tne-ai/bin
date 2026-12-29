@@ -243,7 +243,7 @@ reported `UNKNOWN` and keeps its Album. A file in a chart folder whose Album is 
 run; `{folder}` and `{album}` are filled in. Results are cached in `~/.cache/billboard-mp3-grouping.json`.
 
 It is one `uv run --script` file that you can run again and again: a finished file is reported `DONE`.
-It scans `$MUSIC_ROOT` (or the folder you pass) and mounts `$MUSIC_SHARE` when that folder is missing. Use the folder's exact spelling, `/Volumes/Personal/Personal/music/mp3/Billboard` (capital B): the
+It scans `$MUSIC_ROOT` (default `~/Music`; the umbrella repo's `.envrc` sets it for the NAS, so no machine path lives in `bin`) or the folder you pass and mounts `$MUSIC_SHARE` when that folder is missing. Use the folder's exact spelling, `/Volumes/Personal/Personal/music/mp3/Billboard` (capital B): the
 share ignores case only some of the time (see `ARCHITECTURE.md`).
 The default is a dry run that prints a CSV (`file,title,artist,album,grouping_new,album_new,source,status`).
 `-f` writes, at most `-l` files per run (default 20), after saving each file's old ID3v2 and ID3v1 blocks

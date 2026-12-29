@@ -30,9 +30,9 @@ skipped. Point it at the folder of source MP3s, then at Music's own media folder
 to fix the copies Music holds; -m then asks Music to re-read those files (Music
 does not notice outside tag edits by itself).
 
-Environment: MUSIC_ROOT the folder to scan when none is given, MUSIC_SHARE the
-network share to mount when that folder is missing, LIB_DIR where lib-mac.sh is,
-for the library backup.
+Environment: MUSIC_ROOT the folder to scan when none is given (default ~/Music;
+the repo's .envrc sets it for the NAS), MUSIC_SHARE the network share to mount
+when that folder is missing, LIB_DIR where lib-mac.sh is, for the library backup.
 """
 
 from __future__ import annotations
@@ -435,8 +435,8 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument(
         "root",
         nargs="?",
-        default=os.environ.get("MUSIC_ROOT"),
-        help="folder of MP3s (default: $MUSIC_ROOT)",
+        default=os.environ.get("MUSIC_ROOT", str(Path.home() / "Music")),
+        help="folder of MP3s (default: $MUSIC_ROOT, else ~/Music)",
     )
     ap.add_argument("-d", action="store_true", help="debug: show the tracebacks")
     ap.add_argument("-v", action="store_true", help="verbose: report every file")

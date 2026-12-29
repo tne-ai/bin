@@ -49,9 +49,10 @@ run_tag() { run env -u MUSIC_ROOT HOME="$T" "$SCRIPT" -N -c "$T/cache.json" "$@"
 	for f in -d -v -n -f -L -R; do [[ $output == *"$f"* ]]; done
 }
 
-@test "billboard-mp3-grouping: no folder and no MUSIC_ROOT is an error that names MUSIC_ROOT" {
+@test "billboard-mp3-grouping: with no folder and no MUSIC_ROOT it defaults to ~/Music and names MUSIC_ROOT when that is missing" {
 	run env -u MUSIC_ROOT HOME="$T" "$SCRIPT" </dev/null
 	[ "$status" -ne 0 ]
+	[[ $output == *"$T/Music"* ]]
 	[[ $output == *MUSIC_ROOT* ]]
 }
 
