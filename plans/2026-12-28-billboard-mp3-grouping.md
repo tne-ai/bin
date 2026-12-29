@@ -33,3 +33,9 @@ copy of each file into its own media folder.
    `-m` backs up the library with `mac_music_backup` and refreshes, and already-imported tracks stay
    put. `Music.download` is not available in the scripting interface, so it is not used.
 9. **No `lib` code.** One script uses the tool, so it stays in the script until a second caller needs it.
+10. **The Grouping text is config, and a real-album file still gets it.** On 2026-12-29 the files of
+    "Billboard 100 2023" held a real album and no Grouping (the 84 tags in Music were set inside
+    Music only), so the chart-album rule skipped them. Now a file in a folder that matches the chart
+    regex gets Grouping even when its Album is real. The text comes from `playlists.grouping` in
+    `remove-music-duplicates.yaml` (`{folder}`), so one spelling covers every chart, and `-g` sets it
+    for one run (r-cto-dev123 config over code). An existing Grouping that differs is replaced.

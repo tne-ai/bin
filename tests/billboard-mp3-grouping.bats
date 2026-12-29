@@ -109,3 +109,39 @@ run_tag() { run env -u MUSIC_ROOT HOME="$T" "$SCRIPT" -N -c "$T/cache.json" "$@"
 	[ "$status" -eq 0 ]
 	[ "$(shasum "$A")" = "$before" ]
 }
+
+# a chart folder whose files already hold the real album: only Grouping is missing
+make_real() {
+	mkdir -p "$T/mp3/Billboard 100 2023"
+	uv run --script "$T/make.py" "$T/mp3/Billboard 100 2023/r.mp3" "Real Album" "Last Night" "Morgan Wallen" </dev/null
+	R="$T/mp3/Billboard 100 2023/r.mp3"
+}
+
+@test "billboard-mp3-grouping: a real-album file in a chart folder gets the folder name as Grouping, Album untouched" {
+	make_real
+	run_tag -f -L "$T/lib.csv" -b "$T/bak" -o "$T/out.csv" "$T/mp3"
+	[ "$status" -eq 0 ]
+	[ "$(read_tag "$R")" = "Billboard 100 2023|Real Album|ripper stamp" ]
+	grep -q 'Last Night.*Real Album,Billboard 100 2023,,FOLDER,WRITTEN' "$T/out.csv"
+	run_tag -f -L "$T/lib.csv" -b "$T/bak2" -o "$T/out2.csv" "$T/mp3"
+	grep -q 'Last Night.*FOLDER,DONE' "$T/out2.csv"
+}
+
+@test "billboard-mp3-grouping: -g sets the Grouping text, {folder} and {album} are filled in" {
+	make_real
+	run_tag -f -g "Hot 100 {folder}" -L "$T/lib.csv" -b "$T/bak" -o "$T/out.csv" "$T/mp3"
+	[ "$(read_tag "$R")" = "Hot 100 Billboard 100 2023|Real Album|ripper stamp" ]
+	[ "$(read_tag "$A")" = "Hot 100 Billboard 100 2012|Kiss|ripper stamp" ]
+}
+
+@test "billboard-mp3-grouping: the default Grouping text comes from playlists.grouping in the rules table" {
+	grep -q '^  grouping: "{folder}"' "$SRC_DIR/remove-music-duplicates.yaml"
+	run "$SCRIPT" -h </dev/null
+	[[ $output == *playlists.grouping* ]]
+}
+
+@test "billboard-mp3-grouping: a real-album file outside a chart folder is left alone" {
+	make_real
+	run_tag -f -L "$T/lib.csv" -b "$T/bak" -o "$T/out.csv" "$T/mp3"
+	[ "$(read_tag "$T/mp3/Other/c.mp3")" = "-|Kiss|ripper stamp" ]
+}

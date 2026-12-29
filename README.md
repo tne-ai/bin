@@ -237,7 +237,10 @@ file ("Billboard 100 2012") no longer hides the album the song came from. It put
 Grouping (ID3v2 `GRP1`, the frame Music and iTunes read) and writes the real album into Album. The real
 album comes from the `ORIGINAL` rows of the `apple-music-billboard-playlists.sh` CSV (`-L`), then from
 the public iTunes Search API (only title and artist are sent; `-N` turns that off), else the file is
-reported `UNKNOWN` and keeps its Album. Results are cached in `~/.cache/billboard-mp3-grouping.json`.
+reported `UNKNOWN` and keeps its Album. A file in a chart folder whose Album is already the real one
+(source `FOLDER`) only gets its Grouping. The Grouping text is the setting `playlists.grouping` in
+`remove-music-duplicates.yaml` (default `{folder}`, the folder name) and `-g TEXT` overrides it for one
+run; `{folder}` and `{album}` are filled in. Results are cached in `~/.cache/billboard-mp3-grouping.json`.
 
 It is one `uv run --script` file that you can run again and again: a finished file is reported `DONE`.
 It scans `$MUSIC_ROOT` (or the folder you pass) and mounts `$MUSIC_SHARE` when that folder is missing.

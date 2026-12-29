@@ -14,6 +14,11 @@ this plans two tag edits:
     apple-music-billboard-playlists.sh (ORIGINAL rows) or by the public iTunes
     Search API (only title and artist are sent).
 
+A file whose folder matches the chart regex but whose Album is already the real
+one only gets Grouping (source FOLDER). The Grouping text is playlists.grouping
+in the rules table, "{folder}" by default, and -g TEXT overrides it; {folder} is
+the folder name and {album} the Album before the fix.
+
 Dry run by default: it only writes the report CSV. With -f it first saves each
 file's old ID3v2 and ID3v1 blocks under -b, writes, and checks the result,
 rolling the file back if the check fails. The ID3v1 tag is saved byte for byte:
@@ -64,6 +69,7 @@ HERE = Path(__file__).resolve().parent
 RULES = HERE / "remove-music-duplicates.yaml"
 REFRESH_JS = HERE / "apple-music-refresh-tracks.js"
 DEFAULT_ALBUM_RE = r"^billboard.*100"
+DEFAULT_GROUPING = "{folder}"
 ID3V1_SIZE = 128
 ID3V2_HEADER = 10
 ID3V24 = 4
@@ -86,6 +92,7 @@ class Options:
 
     root: Path
     album_re: re.Pattern[str]
+    grouping: str = DEFAULT_GROUPING
     report: str = "-"
     library: dict[tuple[str, str], str] = field(default_factory=dict)
     no_lookup: bool = False
@@ -257,10 +264,16 @@ def plan_file(path: Path, opts: Options) -> dict[str, str]:
         return row
     album, grouping = text_of(tags, "TALB"), text_of(tags, "GRP1")
     row.update(title=text_of(tags, "TIT2"), artist=text_of(tags, "TPE1"), album=album)
-    if not opts.album_re.search(album):
+    folder = path.parent.name
+    if not (opts.album_re.search(album) or opts.album_re.search(folder)):
         row["status"] = "SKIP"
         return row
-    chart = grouping if opts.album_re.search(grouping) else album
+    chart = opts.grouping.format(folder=folder, album=album)
+    if not opts.album_re.search(album):
+        # the album is already the real one: only the chart name is missing
+        row.update(grouping_new=chart, source="FOLDER")
+        row["status"] = "DONE" if grouping == chart else "PLAN"
+        return row
     key = (norm(row["title"]), norm(row["artist"]))
     real = opts.library.get(key, "")
     row["source"] = "LIBRARY" if real else "UNKNOWN"
@@ -342,12 +355,12 @@ def restore(root: Path, backup: Path) -> int:
     return 0
 
 
-def album_re_default() -> str:
-    """Return playlists.album_re from the rules table the other scripts share."""
+def playlists_setting(key: str, default: str) -> str:
+    """Return playlists.KEY from the rules table the other scripts share."""
     try:
-        return yaml.safe_load(RULES.read_text())["playlists"]["album_re"]
+        return str(yaml.safe_load(RULES.read_text())["playlists"][key])
     except (OSError, KeyError, TypeError, yaml.YAMLError):
-        return DEFAULT_ALBUM_RE
+        return default
 
 
 def tool(name: str) -> str:
@@ -427,8 +440,15 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument(
         "-a",
         dest="album_re",
-        default=album_re_default(),
+        default=playlists_setting("album_re", DEFAULT_ALBUM_RE),
         help="Album regex of a chart snapshot (default: playlists.album_re)",
+    )
+    ap.add_argument(
+        "-g",
+        dest="grouping",
+        default=playlists_setting("grouping", DEFAULT_GROUPING),
+        help="Grouping text; {folder} is the folder name, {album} the old Album "
+        "(default: playlists.grouping)",
     )
     ap.add_argument(
         "-o",
@@ -495,6 +515,7 @@ def main() -> int:
     opts = Options(
         root=root,
         album_re=re.compile(args.album_re, re.IGNORECASE),
+        grouping=args.grouping,
         report=args.report,
         library=load_library(args.library),
         no_lookup=args.no_lookup,

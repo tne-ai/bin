@@ -103,6 +103,9 @@ playlists:
   # a track whose Grouping tag matches album_re also counts ("Billboard Hot 100 2023" on a track whose
   # album is "SOS"), so it keeps its real album and is its own original. false: albums only.
   grouping_tag: true
+  # the Grouping tag billboard-mp3-grouping.py writes: {folder} is the folder holding the file, {album} the
+  # album before the fix. One spelling for every chart ("Billboard 100 2023", never "Billboard Hot 100 2023").
+  grouping: "{folder}"
   # album: one playlist per snapshot album. year: one composite per year, named year_name, from every
   # snapshot album whose name holds a year ("Billboard 100 2015-04-03" -> "Billboard 100 2015").
   group_by: year
