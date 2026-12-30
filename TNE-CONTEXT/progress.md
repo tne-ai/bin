@@ -1891,3 +1891,9 @@ Moved the application-tier rule under cto, dropped deprecated o-_ and u-_ wordin
 - _(change | 2026-12-29)_ **tne-plugins draft PR #6744: r-cto-dev205 layers table and autoMode ban**
 - _(change | 2026-12-29)_ **Draft PRs open, none ready or merged:** tne-plugins #6743 #6744 #6745 #6731 #6733, bin #30 #38 #39
 - _(change | 2026-12-29)_ **Merged: bin #5 #6 #17 #22 #24; tne-plugins #6662 #6720 #6725 #6728; closed #6661 #6663**
+
+- _(change | 2026-12-23)_ **Gmail app password verified revoked; Exa key already rotated** (task #20)
+- _(change | 2026-12-24)_ **tne-plugins PRs #6600 and #6608 merged through cto-dev11** (task #21)
+- _(change | 2026-12-26)_ **Claude GitHub workflows disabled (renamed .yml.disabled) in lib baseline, bin and src; tne-plugins via #6720** (task #26)
+- _(change | 2026-12-26)_ **Four OOD ACL rules merged into r-cai-arch-invoke-acl** (task #48)
+- _(feature | 2026-12-28)_ **git-hygiene.sh step verifies pre-commit hooks are installed (r-cto-dev181), bin #22** (task #94)
