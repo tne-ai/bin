@@ -74,6 +74,8 @@ HERE = Path(__file__).resolve().parent
 RULES = HERE / "remove-music-duplicates.yaml"
 REFRESH_JS = HERE / "apple-music-refresh-tracks.js"
 DEFAULT_CHART_SIZES = "40,100"
+MATCH_RULES = "2"  # change it when the matching improves: old "no album" results go
+MATCH_RULES_KEY = "__match_rules__"
 DEFAULT_GROUPING = "{folder}"
 AUDIO_SUFFIXES = (".mp3", ".m4a")
 M4A_ATOMS = {
@@ -260,6 +262,17 @@ LEAD_SPLIT = re.compile(
 def lead_artist(artist: str) -> str:
     """Return the first artist of "X & Y", "X Featuring Y" or "X, Y"."""
     return LEAD_SPLIT.split(artist.strip(), maxsplit=1)[0]
+
+
+def load_cache(path: Path) -> dict[str, str]:
+    """Read the lookup cache; one from older matching rules keeps hits, loses misses."""
+    if not path.exists():
+        return {MATCH_RULES_KEY: MATCH_RULES}
+    cache: dict[str, str] = json.loads(path.read_text())
+    if cache.get(MATCH_RULES_KEY) != MATCH_RULES:
+        cache = {k: v for k, v in cache.items() if v and k != MATCH_RULES_KEY}
+        cache[MATCH_RULES_KEY] = MATCH_RULES
+    return cache
 
 
 def itunes_search(name: str, artist: str) -> list[dict[str, str]] | None:
@@ -650,7 +663,7 @@ def main() -> int:
         library=load_library(args.library),
         no_lookup=args.no_lookup,
         delay=args.delay,
-        cache=json.loads(cache_path.read_text()) if cache_path.exists() else {},
+        cache=load_cache(cache_path),
         cache_path=cache_path,
         apply=args.f,
         backup=Path(backup),
