@@ -346,7 +346,7 @@ STUB
 	[[ "$output" == *',92,100]'* ]]
 	[[ "$output" == *',91,101]'* ]]
 	[[ "$output" != *'102'* ]]
-	yq -o=json '.album_suffix = "never matches$x"' "$SRC_DIR/remove-music-duplicates.yaml" >"$T/rules2.json"
+	yq -o=json '.album_suffix = "never-matches-anything"' "$SRC_DIR/remove-music-duplicates.yaml" >"$T/rules2.json"
 	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules2.json"
 	[ "$status" -eq 0 ]
 	[[ "$output" != *'101'* ]]
