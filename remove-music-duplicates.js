@@ -15,12 +15,16 @@
 ObjC.import('Foundation');
 
 function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+// a single or EP is the same release as the album it came from: "Song - Single" matches "Song"
+// (album_suffix in the rules table sets the pattern)
+var ALBUM_SUFFIX = /\s+-\s+(single|ep)$/i;
 function csvCell(v) { return '"' + String(v).replace(/"/g, '""') + '"'; }
 
 function loadConfig(path) {
   var s = $.NSString.stringWithContentsOfFileEncodingError(path, $.NSUTF8StringEncoding, null);
   if (!s) throw new Error('cannot read rules: ' + path);
   var cfg = JSON.parse(ObjC.unwrap(s));
+  if (cfg.album_suffix) ALBUM_SUFFIX = new RegExp(cfg.album_suffix, 'i');
   if (!cfg.rules || !cfg.rules.length) throw new Error('no rules in ' + path);
   cfg.rules.forEach(function (r) {
     r._kind = r.kind ? new RegExp(r.kind, 'i') : null;
@@ -112,10 +116,10 @@ function ghost(t, cfg) {
   return !!k.ghost_cloud && t.local === false && new RegExp(k.ghost_cloud, 'i').test(String(t.cloud || ''));
 }
 
-function groupKey(t) { return norm(t.name) + '|' + norm(t.artist) + '|' + norm(t.album); }
+function groupKey(t) { return norm(t.name) + '|' + norm(t.artist) + '|' + albumKey(t); }
 function songKey(t) { return norm(t.name) + '|' + norm(t.artist); }
 // the album as a person reads it: "The Joshua Tree" and "Joshua Tree" are one record
-function albumKey(t) { return norm(t.album).replace(/^the /, ''); }
+function albumKey(t) { return norm(t.album).replace(ALBUM_SUFFIX, '').replace(/^the /, ''); }
 
 // the tracks that sit in a possible duplicate group: the only ones worth a file lookup
 function candidates(tracks, cfg) {
@@ -438,6 +442,9 @@ function selftest(cfg) {
     T(92, 'Apple Music AAC audio file', 'subscription', { name: 'Gone7' }),
     D(93, { name: 'Gone8', local: true, ext: 'mp3' }),                                   // has a file of its own: warned, kept
     T(94, 'MPEG audio file', 'uploaded', { name: 'Gone8' }),
+    T(100, 'MPEG audio file', 'uploaded', { name: 'Zed', album: 'Zed - Single', bitRate: 320 }),   // a single is its album
+    T(101, 'MPEG audio file', 'uploaded', { name: 'Zed', album: 'Zed', bitRate: 128 }),
+    T(102, 'MPEG audio file', 'uploaded', { name: 'Zed', album: 'Zed Live', bitRate: 128 }),      // another record: kept
   ], cfg);
   var spot = spotCheck(r.groups, 5);
   return JSON.stringify({ unmatched: r.unmatched, keep: r.rows.filter(function (x) { return x[0] === 'KEEP'; }).map(function (x) { return x[13]; }).sort(function (a, b) { return a - b; }),

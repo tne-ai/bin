@@ -7,6 +7,9 @@
 - `billboard-mp3-grouping.py` gives a song that has no album the name of its iTunes single or EP ("Gangnam Style -
   Single") instead of leaving it unknown. `playlists.singles` (yes or no) sets it and `-S` overrides it per run. A real
   album still wins, and a compilation or karaoke release is never used.
+- `remove-music-duplicates` treats "Song - Single" and "Song - EP" as the same album as "Song", so a single and the
+  album copy of one song group together. `album_suffix` in the rules table sets the pattern. A different record such
+  as "Song Live" is still its own album. It widens what counts as a duplicate, so run the report before any `-f`.
 - `billboard-mp3-grouping.py` stamps its lookup cache with the matching rules. A cache from older rules keeps its
   hits and drops its "no album" results, so a better match is not hidden by an old miss.
 - `billboard-mp3-grouping.py` lookup matches the lead artist of "X & Y", "X Featuring Y" and "X, Y" (iTunes lists
