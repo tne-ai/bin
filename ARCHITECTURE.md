@@ -128,3 +128,12 @@ is not covered. Run `bats tests/remove-music-duplicates.bats`; set `LIB_DIR` if
 ## Session records
 
 Session state is saved to `TNE-CONTEXT/` by the save-context skill in a worktree, never in the main checkout. A save appends to `progress.md` and `decisionLog.md`, updates the session block in `activeContext.md` and adds a dated `task-records-*.md`. See `plans/2026-12-30-session-records.md`.
+
+## Claude Code dev permissions
+
+Permission rules for Claude Code come in layers (`r-cto-dev205-claude-permissions`). The tne plugin ships
+the base layer. This repo ships the dev layer, `config/claude-dev-permissions.json`, because `bin/` owns dev
+setup and is downstream of tne-plugins (`r-cio-install90-dep-layers`). `install-ai.sh` runs
+`install-claude-dev-permissions.sh` only at install tier `max`; that script calls the plugin's
+`cai-settings-ensure.py` in append mode, so it adds rules and never removes or changes the user's own.
+Decision record: `plans/2026-12-29-layered-permissions.md` in tne-plugins.

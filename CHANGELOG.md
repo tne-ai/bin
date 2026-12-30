@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `install-claude-dev-permissions.sh` and `config/claude-dev-permissions.json`: at install tier `max`,
+  `install-ai.sh` appends narrow dev allow rules (worktree add, branch pushes, draft PRs) to
+  `~/.claude/settings.json` through the tne plugin's append mode. Never `main`, force or `--admin`.
+
 ### Changed
 
 - Removed `TNE-CONTEXT/devPrompts.md`. claude-mem and the Claude Code transcripts record prompts, and a git-tracked prompt log could leak personal data. Task #98 tracks the rest of the fleet.
@@ -28,6 +32,10 @@
 ### Added
 
 - Docs: `TNE-CONTEXT/task-records-20261230.md` records every task with its state and PR; `plans/2026-12-30-session-records.md` explains why saves go through a worktree.
+- `install-claude-dev-permissions.sh` and `config/claude-dev-permissions.json`: at install tier `max`,
+  `install-ai.sh` appends narrow dev allow rules (worktree add, branch pushes, draft PRs) to
+  `~/.claude/settings.json` through the tne plugin's append mode. Never `main`, force or `--admin`.
+
 - `playlists.chart_number` is now the one setting for which albums are charts, in both billboard scripts. It replaces
   `playlists.album_re`, and `year_name` takes `{size}` so a Billboard 40 year never merges into the Billboard 100 one.
 - `billboard-mp3-grouping.py` takes the chart number regex from `playlists.chart_number` (flag `-z`),
