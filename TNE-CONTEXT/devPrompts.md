@@ -207,3 +207,4 @@ in TNE-CONTEXT
   [2026-11-30 13:10:00] - Model: claude-sonnet-5-5 | Prompt: Deprecate Proton install, install NordVPN/NordLocker/NordPass instead (install-vpn.sh); follow-up: update README and TNE-CONTEXT
   [2026-12-09 16:35:00] - Model: claude-sonnet-5-5 | Prompt: Replace SoundSource/eqMac with open-source SystemEQ in install-sound.sh (no BlackHole on newer macOS); document as p-cpo feature
   [2026-12-14 11:58:22] - Model: claude-sonnet-5-5 | Prompt: darktable p-photo department design; class/factory/instance across C++, Rust, Python, Smalltalk, CLOS, Java via p-cko1-route -> p-cko7-search; recommend language pattern for fleet
+  [2026-12-30 09:00:00] - Model: claude-sonnet-5-5 | Prompt: layered Claude permissions: append mode (tne-plugins #6745), bin dev rules (#38), OpenClaw opt-in (#39), save context, task records
