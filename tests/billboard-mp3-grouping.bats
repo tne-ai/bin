@@ -262,3 +262,41 @@ PY
 	[ "$status" -eq 0 ]
 	[[ "$output" == *ok ]]
 }
+
+@test "billboard-mp3-grouping: clean titles, title-only retry, and an album named Party or Summer is real" {
+	run uv run --with mutagen --with pyyaml python - "$SCRIPT" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("bmg", sys.argv[1])
+m = importlib.util.module_from_spec(spec); sys.modules["bmg"] = m; spec.loader.exec_module(m)
+assert m.clean_title("Main Chick Feat. Chris Brown", "Kid Ink") == "Main Chick"
+assert m.clean_title("Fuckwithmeyouknowigotit (feat  Rick Ross)", "Jay-Z") == "Fuckwithmeyouknowigotit"
+assert m.clean_title("Miley Cyrus - Adore You", "Miley Cyrus") == "Adore You"
+assert m.clean_title("I Bet (CDQ)", "Ciara") == "I Bet"
+assert m.clean_title("Sugar", "Flo Rida") == "Sugar"
+assert m.norm("Ke$ha") == "kesha"
+albums = {
+    ("Sexy And I Know It", "LMFAO"): [("Sexy and I Know It", "LMFAO", "Sorry for Party Rocking")],
+    ("Bartender", ""): [("Bartender", "Lady A", "Own the Night")],
+    ("Clique", "Kanye West"): [("Clique", "Kanye West", "Cruel Summer")],
+}
+def fake(name, artist):
+    rows = albums.get((name, artist), [])
+    return [{"trackName": t, "artistName": a, "collectionName": c, "releaseDate": f"2012-01-0{i}"} for i, (t, a, c) in enumerate(rows, 1)]
+m.itunes_search = fake
+m.time.sleep = lambda s: None
+class O: cache = {}; cache_path = None; delay = 0; singles = False
+assert m.itunes_album("Sexy And I Know It", "LMFAO", O) == "Sorry for Party Rocking"
+albums[("Animal", "Ke$ha")] = [
+    ("Animal", "Ke$ha", "Animal + Cannibal (15th Anniversary)"),
+    ("Animal", "Ke$ha", "Animal (Deluxe Version)"),
+    ("Animal", "Ke$ha", "Animal"),
+]
+albums[("Animal", "Kesha")] = albums[("Animal", "Ke$ha")]
+assert m.itunes_album("Animal", "Ke$ha", O) == "Animal"      # plain over any edition
+assert m.itunes_album("Bartender", "Lady", O) == "Own the Night"   # found by title alone
+assert m.itunes_album("Kanye West Feat Big Sean And Jay-Z", "Clique", O) == "Cruel Summer"  # swapped
+print("ok")
+PY
+	[ "$status" -eq 0 ]
+	[[ "$output" == *ok ]]
+}

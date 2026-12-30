@@ -74,7 +74,7 @@ HERE = Path(__file__).resolve().parent
 RULES = HERE / "remove-music-duplicates.yaml"
 REFRESH_JS = HERE / "apple-music-refresh-tracks.js"
 DEFAULT_CHART_NUMBER = r"\d{0,2}[05]"
-MATCH_RULES = "3"  # change it when the matching improves: old "no album" results go
+MATCH_RULES = "5"  # change it when the matching improves: old "no album" results go
 MATCH_RULES_KEY = "__match_rules__"
 DEFAULT_GROUPING = "{folder}"
 AUDIO_SUFFIXES = (".mp3", ".m4a")
@@ -93,10 +93,13 @@ MOUNT_WAIT_SECONDS = 15
 HTTP_TIMEOUT = 30
 RESULT_LIMIT = 25
 NOT_AN_ALBUM = re.compile(r"\s-\s(single|ep)$", re.IGNORECASE)
-EDITION = re.compile(r"deluxe|expanded|edition|bonus|remaster", re.IGNORECASE)
+EDITION = re.compile(
+    r"deluxe|expanded|edition|bonus|remaster|anniversary",
+    re.IGNORECASE,
+)
 NOT_ORIGINAL = re.compile(
     r"billboard|now that|greatest hits|best of|karaoke|tribute|workout|hits of"
-    r"|# ?1|number ones|summer|party|dance",
+    r"|# ?1|number ones",
     re.IGNORECASE,
 )
 
@@ -125,7 +128,7 @@ class Options:
 def norm(text: str) -> str:
     """Return a compare key: no accents, feat. part, punctuation or leading The."""
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
-    text = text.lower()
+    text = text.lower().replace("$", "s")
     text = re.sub(r"[\(\[]\s*(feat|ft|with)\b.*?[\)\]]|\s(feat|ft)\.?\s.*$", "", text)
     text = re.sub(r"[^a-z0-9 ]", " ", text)
     return re.sub(r"^the ", "", " ".join(text.split()))
@@ -260,6 +263,23 @@ LEAD_SPLIT = re.compile(
 )
 
 
+TITLE_NOISE = re.compile(
+    r"\s*[\(\[]\s*(?:feat|ft|featuring|with)\b.*?[\)\]]"
+    r"|\s+(?:feat|ft|featuring)\.?\s.*$"
+    r"|\s*[\(\[]\s*(?:cdq|explicit|clean|radio edit)\s*[\)\]]",
+    re.IGNORECASE,
+)
+
+
+def clean_title(name: str, artist: str) -> str:
+    """Return the title without guest text, an "Artist - " prefix or a (CDQ) tag."""
+    name = TITLE_NOISE.sub("", name.strip())
+    lead = lead_artist(artist)
+    if lead and name.lower().startswith(f"{lead.lower()} - "):
+        name = name[len(lead) + 3 :]
+    return name.strip() or name
+
+
 def lead_artist(artist: str) -> str:
     """Return the first artist of "X & Y", "X Featuring Y" or "X, Y"."""
     return LEAD_SPLIT.split(artist.strip(), maxsplit=1)[0]
@@ -312,27 +332,32 @@ def itunes_album(name: str, artist: str, opts: Options) -> str:
 
 def pick_album(name: str, artist: str, opts: Options) -> str | None:
     """Return the earliest real album of the song, "" if none, None if lookup failed."""
-    results = itunes_search(name, lead_artist(artist))
-    if results is None:
-        return None
-    time.sleep(opts.delay)
+    name = clean_title(name, artist)
     lead = norm(lead_artist(artist))
-    songs = [
-        r
-        for r in results
-        if norm(r.get("trackName", "")) == norm(name)
-        and lead in norm(r.get("artistName", ""))
-        and r.get("collectionName")
-        and not NOT_ORIGINAL.search(r["collectionName"])
-    ]
+    songs: list[dict[str, str]] = []
+    for term_artist in (lead_artist(artist), ""):  # then the title alone
+        results = itunes_search(name, term_artist)
+        if results is None:
+            return None
+        time.sleep(opts.delay)
+        songs = [
+            r
+            for r in results
+            if norm(r.get("trackName", "")) == norm(name)
+            and lead in norm(r.get("artistName", ""))
+            and r.get("collectionName")
+            and not NOT_ORIGINAL.search(r["collectionName"])
+        ]
+        if songs:
+            break
     good = [r for r in songs if not NOT_AN_ALBUM.search(r["collectionName"])]
     if not good and opts.singles:  # no album: the song's own single or EP
         good = songs
 
-    def order(r: dict[str, str]) -> tuple[str, bool]:
-        """Sort by release date, a plain edition before a deluxe one."""
+    def order(r: dict[str, str]) -> tuple[bool, str]:
+        """Sort a plain edition before a deluxe one, then by release date."""
         edition = bool(EDITION.search(r["collectionName"]))
-        return r.get("releaseDate", "9999")[:10], edition
+        return edition, r.get("releaseDate", "9999")[:10]
 
     return min(good, key=order)["collectionName"] if good else ""
 
