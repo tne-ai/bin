@@ -12,6 +12,10 @@
 # (seen 1.2 s and 2.0 s). Full reasoning: plans/2026-12-27-music-dedupe-tolerance.md
 duration_tolerance_s: 10
 
+# A single or EP is the release its album came from, so "Gangnam Style - Single" and "Gangnam Style" are one
+# album when copies are grouped. A regex on the album name, case ignored.
+album_suffix: '\s+-\s+(single|ep)$'
+
 # Quality of one copy against another: AAC needs about 30% fewer bits than MP3 for the same
 # sound, so an AAC at b kbps counts as an MP3 at b / aac_efficiency. 256 kbps AAC (366 as MP3)
 # beats 320 kbps MP3; 192 kbps AAC (274) loses to 320 and beats 256. When a group holds both
