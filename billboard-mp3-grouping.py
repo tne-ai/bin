@@ -74,7 +74,7 @@ HERE = Path(__file__).resolve().parent
 RULES = HERE / "remove-music-duplicates.yaml"
 REFRESH_JS = HERE / "apple-music-refresh-tracks.js"
 DEFAULT_CHART_NUMBER = r"\d{0,2}[05]"
-MATCH_RULES = "2"  # change it when the matching improves: old "no album" results go
+MATCH_RULES = "3"  # change it when the matching improves: old "no album" results go
 MATCH_RULES_KEY = "__match_rules__"
 DEFAULT_GROUPING = "{folder}"
 AUDIO_SUFFIXES = (".mp3", ".m4a")
@@ -119,6 +119,7 @@ class Options:
     limit: int = 20
     verbose: bool = False
     refresh: bool = False
+    singles: bool = True
 
 
 def norm(text: str) -> str:
@@ -316,15 +317,17 @@ def pick_album(name: str, artist: str, opts: Options) -> str | None:
         return None
     time.sleep(opts.delay)
     lead = norm(lead_artist(artist))
-    good = [
+    songs = [
         r
         for r in results
         if norm(r.get("trackName", "")) == norm(name)
         and lead in norm(r.get("artistName", ""))
         and r.get("collectionName")
-        and not NOT_AN_ALBUM.search(r["collectionName"])
         and not NOT_ORIGINAL.search(r["collectionName"])
     ]
+    good = [r for r in songs if not NOT_AN_ALBUM.search(r["collectionName"])]
+    if not good and opts.singles:  # no album: the song's own single or EP
+        good = songs
 
     def order(r: dict[str, str]) -> tuple[str, bool]:
         """Sort by release date, a plain edition before a deluxe one."""
@@ -631,6 +634,13 @@ def parse_args() -> argparse.Namespace:
         help="seconds between iTunes calls (their limit is about 20 a minute)",
     )
     ap.add_argument(
+        "-S",
+        dest="singles",
+        choices=("yes", "no"),
+        default=playlists_setting("singles", "yes"),
+        help="use the iTunes single or EP when a song has no album (playlists.singles)",
+    )
+    ap.add_argument(
         "-m",
         dest="refresh",
         action="store_true",
@@ -669,6 +679,7 @@ def main() -> int:
         limit=args.limit,
         verbose=args.v,
         refresh=args.refresh,
+        singles=args.singles == "yes",
     )
     return run(opts)
 
