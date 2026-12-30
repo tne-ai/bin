@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Removed `TNE-CONTEXT/devPrompts.md`. claude-mem and the Claude Code transcripts record prompts, and a git-tracked prompt log could leak personal data. Task #98 tracks the rest of the fleet.
 - `billboard-mp3-grouping.py` cleans the title before the lookup: guest text ("Feat. X", "(feat X)"), an "Artist - "
   prefix and a (CDQ) tag are dropped, and `$` reads as `s`. When "title artist" finds nothing it searches the title
   alone. An album with "party", "summer" or "dance" in its name is no longer taken for a compilation (_Sorry for
