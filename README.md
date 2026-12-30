@@ -13,6 +13,8 @@ intended to be experimental and are actively developed.
 
 ## Documentation
 
+Session task records are in `TNE-CONTEXT/task-records-*.md`; see `ARCHITECTURE.md` (Session records).
+
 For detailed information on every script, including its purpose, usage, and
 parameters, please refer to the comprehensive guide:
 

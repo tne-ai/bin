@@ -1881,3 +1881,13 @@ Moved the application-tier rule under cto, dropped deprecated o-_ and u-_ wordin
 
 - _(change | 2026-12-29)_ **User-directed tasks 1 and 3 started in tne-plugins worktree, per "git-hygiene is handled elsewhere" instruction**
   Agent created a worktree off origin/main and mapped the repo-doctor skill structure; no edits yet.
+
+- _(feature | 2026-12-29)_ **tne-plugins draft PR #6745: cai-settings-ensure append mode**
+  Adds mode "append" (exact-match union into a list, never removes); 18 pytest and 6 bats tests pass; README, ARCHITECTURE, CHANGELOG and ADR plans/2026-12-29-layered-permissions.md added.
+- _(feature | 2026-12-29)_ **bin draft PR #38: dev permission rules at install tier max**
+  config/claude-dev-permissions.json (9 narrow rules), install-claude-dev-permissions.sh, tier gate in install-ai.sh, 6 bats tests, README, ARCHITECTURE and CHANGELOG. Depends on tne-plugins #6745.
+- _(feature | 2026-12-29)_ **bin draft PR #39: OpenClaw installed only with -o, Kimi auth**
+  Rebased from rich-nbin onto main; 4 bats pass. Remote rich-nbin holds nothing unique; delete it after #39 merges (needs approval, backup tag kept).
+- _(change | 2026-12-29)_ **tne-plugins draft PR #6744: r-cto-dev205 layers table and autoMode ban**
+- _(change | 2026-12-29)_ **Draft PRs open, none ready or merged:** tne-plugins #6743 #6744 #6745 #6731 #6733, bin #30 #38 #39
+- _(change | 2026-12-29)_ **Merged: bin #5 #6 #17 #22 #24; tne-plugins #6662 #6720 #6725 #6728; closed #6661 #6663**

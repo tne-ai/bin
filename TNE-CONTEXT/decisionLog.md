@@ -424,3 +424,15 @@ Primary session replaced the o-_ qualifying-criteria rule with an a-_ rule bindi
   The rule-layers ADR now explicitly rejects putting MUST/SHOULD/MAY in the slug, citing mixed strengths and rename cost.
 - _(decision | 2026-12-27)_ **Skill naming standard adopted: seven ordered verbs replace numeric bands**
   Owner adopted ordered-verb skill naming on 2026-12-23, revised 2026-12-24; enforcement and renames not yet done.
+
+- _(decision | 2026-12-29)_ **Claude permissions are layered: base in plugin defaults, dev in bin, personal never overwritten**
+  Tools only append (union into permissions.allow), never remove or change. Dev rules stay narrow: no main, no bare force, no --admin. Rejected: dev rules in the plugin, per-repo .claude/settings.json, autoMode. ADR plans/2026-12-29-layered-permissions.md in tne-plugins (PR #6745).
+- _(decision | 2026-12-29)_ **Append mode matches rules exactly, not fuzzily**
+  Rules are permissions; fuzzy matching could silently change what is allowed. Cost: near-duplicates such as Bash(uv:_) and Bash(uv _) coexist; normalising is a later reviewed change.
+- _(decision | 2026-12-29)_ **autoMode is not used; r-cto-dev205 rule 8 forbids it**
+- _(decision | 2026-12-29)_ **OpenClaw is off by default in install-ai.sh; enable with -o**
+- _(decision | 2026-12-29)_ **Retire the rich-nbin tracking branch once #39 merges**
+  It served the single-person era; its two commits are covered by #39 or already on main.
+- _(decision | 2026-12-29)_ **Guard redesign: one config, one engine, one caller identity; no ratchet; config named cai-guards.yaml (recommended, awaiting user)**
+- _(decision | 2026-12-29)_ **Session-start worktree mandate lives in r-cai-ethos16 and a SessionStart hook, not CLAUDE.md**
+- _(decision | 2026-12-29)_ **install-claude.sh is folded into install-ai.sh; settings arrive via plugin defaults at SessionStart**
