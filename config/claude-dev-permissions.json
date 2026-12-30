@@ -1,0 +1,24 @@
+{
+  "_comment": "Dev layer of Claude Code permission rules (r-cto-dev205). Applied by install-claude-dev-permissions.sh at install tier max, on top of the tne plugin's base layer. Entries append to permissions.allow and never remove a rule.",
+  "defaults": [
+    {
+      "mode": "append",
+      "path": [
+        "permissions",
+        "allow"
+      ],
+      "value": [
+        "Bash(git worktree add *)",
+        "Bash(git branch --unset-upstream*)",
+        "Bash(git push -u origin feat/*)",
+        "Bash(git push -u origin fix/*)",
+        "Bash(git push -u origin edit/*)",
+        "Bash(git push -u origin rebase/*)",
+        "Bash(git push -u origin docs/*)",
+        "Bash(gh pr create --draft *)",
+        "Bash(gh pr create --repo * --draft *)"
+      ],
+      "why": "Branch pushes and draft PRs from worktrees. No main, no force, no --admin: the classifier keeps asking for those."
+    }
+  ]
+}
