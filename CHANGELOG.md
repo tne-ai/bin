@@ -26,6 +26,7 @@
 
 ### Added
 
+- Docs: `TNE-CONTEXT/task-records-20261230.md` records every task with its state and PR; `plans/2026-12-30-session-records.md` explains why saves go through a worktree.
 - `playlists.chart_number` is now the one setting for which albums are charts, in both billboard scripts. It replaces
   `playlists.album_re`, and `year_name` takes `{size}` so a Billboard 40 year never merges into the Billboard 100 one.
 - `billboard-mp3-grouping.py` takes the chart number regex from `playlists.chart_number` (flag `-z`),

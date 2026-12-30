@@ -124,3 +124,7 @@ the JS `selftest` mode (no Music.app needed) for ranking, protection, the
 table-driven keeper and the spot check. The delete path needs a live library and
 is not covered. Run `bats tests/remove-music-duplicates.bats`; set `LIB_DIR` if
 `lib` is not at `../lib`.
+
+## Session records
+
+Session state is saved to `TNE-CONTEXT/` by the save-context skill in a worktree, never in the main checkout. A save appends to `progress.md` and `decisionLog.md`, updates the session block in `activeContext.md` and adds a dated `task-records-*.md`. See `plans/2026-12-30-session-records.md`.

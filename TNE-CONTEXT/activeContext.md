@@ -279,3 +279,19 @@ Next steps: README translation step in doc generation (deferred until p-cpo and 
   Assistant asserted the identity check exists and needs only wiring, while its own admission shows 3 sites are in shadow mode.
 - _(overconfidence | 2026-12-29)_ **Hardening claim for substring forgery stated without verification**
   Reply asserts bypass.py hardens substring forgery as settled fact without showing it was checked in this exchange.
+
+## Current Session (2026-12-30)
+
+<!-- session: layered-perms:9c1d4e70 -->
+
+## Current Session (2026-12-30)
+
+<!-- session: layered-perms:9c1d4e70 -->
+
+**Focus:** layered Claude permissions (plugin base, bin dev, personal), then save of all task records.
+
+**Open PRs (all draft):** tne-plugins #6745 (append mode) -> bin #38 (dev rules) -> bin #39 (OpenClaw) -> tne-plugins #6744 (layers rule); also #6743, #6731, #6733, bin #30.
+
+**Blockers:** #6745 PR body still says "No bats test added" (update it); #6664 blocked by the gitleaks hook on the staged fix-usp merge; guard config copy and rename (cai-guards.yaml) await the user.
+
+**Next:** user y/n on marking #6745 ready; after #39 merges delete remote and local rich-nbin; per-PR review queue #6665 #6668 #6678 #6680 #6667 #6689 #6692; task records in TNE-CONTEXT/task-records-20261230.md.
