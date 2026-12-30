@@ -4,6 +4,8 @@
 
 ### Changed
 
+- `billboard-mp3-grouping.py` stamps its lookup cache with the matching rules. A cache from older rules keeps its
+  hits and drops its "no album" results, so a better match is not hidden by an old miss.
 - `billboard-mp3-grouping.py` lookup matches the lead artist of "X & Y", "X Featuring Y" and "X, Y" (iTunes lists
   only the lead) and retries once with title and artist swapped. A failed lookup is still not cached.
 - A chart album is "Billboard" then a number from `playlists.chart_sizes` (optionally after "Hot"), so

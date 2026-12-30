@@ -218,3 +218,21 @@ PY
 	[ "$status" -eq 0 ]
 	[[ "$output" == *ok ]]
 }
+
+@test "billboard-mp3-grouping: a cache from older matching rules keeps its hits and loses its misses" {
+	run uv run --with mutagen --with pyyaml python - "$SCRIPT" "$T" <<'PY'
+import importlib.util, json, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("bmg", sys.argv[1])
+m = importlib.util.module_from_spec(spec); sys.modules["bmg"] = m; spec.loader.exec_module(m)
+p = Path(sys.argv[2]) / "cache.json"
+assert m.load_cache(p) == {m.MATCH_RULES_KEY: m.MATCH_RULES}
+p.write_text(json.dumps({"a|b": "Album", "c|d": ""}))
+assert m.load_cache(p) == {"a|b": "Album", m.MATCH_RULES_KEY: m.MATCH_RULES}
+p.write_text(json.dumps({"a|b": "Album", "c|d": "", m.MATCH_RULES_KEY: m.MATCH_RULES}))
+assert m.load_cache(p)["c|d"] == ""
+print("ok")
+PY
+	[ "$status" -eq 0 ]
+	[[ "$output" == *ok ]]
+}
