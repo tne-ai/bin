@@ -4,6 +4,9 @@
 
 ### Changed
 
+- `billboard-mp3-grouping.py` gives a song that has no album the name of its iTunes single or EP ("Gangnam Style -
+  Single") instead of leaving it unknown. `playlists.singles` (yes or no) sets it and `-S` overrides it per run. A real
+  album still wins, and a compilation or karaoke release is never used.
 - `billboard-mp3-grouping.py` stamps its lookup cache with the matching rules. A cache from older rules keeps its
   hits and drops its "no album" results, so a better match is not hidden by an old miss.
 - `billboard-mp3-grouping.py` lookup matches the lead artist of "X & Y", "X Featuring Y" and "X, Y" (iTunes lists

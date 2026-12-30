@@ -109,6 +109,9 @@ playlists:
   # the Grouping tag billboard-mp3-grouping.py writes: {folder} is the folder holding the file, {album} the
   # album before the fix. One spelling for every chart ("Billboard 100 2023", never "Billboard Hot 100 2023").
   grouping: "{folder}"
+  # a song with no real album takes the name of its iTunes single or EP ("Gangnam Style - Single") instead
+  # of staying unknown. yes or no; billboard-mp3-grouping.py -S overrides it for one run.
+  singles: "yes"
   # album: one playlist per snapshot album. year: one composite per year, named year_name, from every
   # snapshot album whose name holds a year ("Billboard 100 2015-04-03" -> "Billboard 100 2015").
   group_by: year

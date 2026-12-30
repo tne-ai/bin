@@ -207,7 +207,7 @@ songs = [
 ]
 m.itunes_search = lambda name, artist: songs
 m.time.sleep = lambda s: None
-class O: cache = {}; cache_path = None; delay = 0
+class O: cache = {}; cache_path = None; delay = 0; singles = False
 assert m.itunes_album("Sugar", "Flo Rida Featuring Wynter", O) == "Mail on Sunday"
 assert m.itunes_album("Big Sean", "Guap", O) == "Hall of Fame"
 assert m.itunes_album("Hit", "Solo", O) == ""
@@ -232,6 +232,31 @@ p.write_text(json.dumps({"a|b": "Album", "c|d": ""}))
 assert m.load_cache(p) == {"a|b": "Album", m.MATCH_RULES_KEY: m.MATCH_RULES}
 p.write_text(json.dumps({"a|b": "Album", "c|d": "", m.MATCH_RULES_KEY: m.MATCH_RULES}))
 assert m.load_cache(p)["c|d"] == ""
+print("ok")
+PY
+	[ "$status" -eq 0 ]
+	[[ "$output" == *ok ]]
+}
+
+@test "billboard-mp3-grouping: a song with only a single takes the single's name, -S no leaves it unknown" {
+	run uv run --with mutagen --with pyyaml python - "$SCRIPT" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("bmg", sys.argv[1])
+m = importlib.util.module_from_spec(spec); sys.modules["bmg"] = m; spec.loader.exec_module(m)
+songs = [
+    {"trackName": "Gangnam Style", "artistName": "PSY", "collectionName": "Gangnam Style - Single", "releaseDate": "2012-07-15"},
+    {"trackName": "Gangnam Style", "artistName": "KIDZ BOP Kids", "collectionName": "Kidz Bop 23", "releaseDate": "2012-11-01"},
+    {"trackName": "Gangnam Style", "artistName": "PSY", "collectionName": "Greatest Hits of 2012", "releaseDate": "2013-01-01"},
+    {"trackName": "Hit", "artistName": "Solo", "collectionName": "Hit - Single", "releaseDate": "2010-01-01"},
+    {"trackName": "Hit", "artistName": "Solo", "collectionName": "Real Album", "releaseDate": "2011-01-01"},
+]
+m.itunes_search = lambda name, artist: songs
+m.time.sleep = lambda s: None
+class O: cache = {}; cache_path = None; delay = 0; singles = True
+assert m.itunes_album("Gangnam Style", "Psy", O) == "Gangnam Style - Single"
+assert m.itunes_album("Hit", "Solo", O) == "Real Album"
+O.cache = {}; O.singles = False
+assert m.itunes_album("Gangnam Style", "Psy", O) == ""
 print("ok")
 PY
 	[ "$status" -eq 0 ]
