@@ -4,6 +4,10 @@
 
 ### Changed
 
+- `billboard-mp3-grouping.py` cleans the title before the lookup: guest text ("Feat. X", "(feat X)"), an "Artist - "
+  prefix and a (CDQ) tag are dropped, and `$` reads as `s`. When "title artist" finds nothing it searches the title
+  alone. An album with "party", "summer" or "dance" in its name is no longer taken for a compilation (_Sorry for
+  Party Rocking_, _Cruel Summer_). The matching rules stamp moves to 5, so misses are tried again. A plain edition now wins over a deluxe or anniversary one.
 - `billboard-mp3-grouping.py` gives a song that has no album the name of its iTunes single or EP ("Gangnam Style -
   Single") instead of leaving it unknown. `playlists.singles` (yes or no) sets it and `-S` overrides it per run. A real
   album still wins, and a compilation or karaoke release is never used.
