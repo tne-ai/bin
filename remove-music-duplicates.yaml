@@ -99,9 +99,10 @@ tiebreak:
 #   prefix  make a new playlist named prefix + name, and warn
 #   replace delete the existing playlist and make it again (the library is backed up first)
 playlists:
-  # which albums are chart snapshots: "Billboard <number>" for each number here (40, 100 or any other,
-  # a comma list), case-insensitive. Both billboard scripts read it; -a / -z override it for one run.
-  chart_sizes: "40,100"
+  # which albums are chart snapshots: "Billboard <number>", case-insensitive, where the number matches this
+  # regex. The default is any round number: up to 3 digits ending in 0 or 5 (40, 100, 125, 200), so a year
+  # such as 1985 is not one. Narrow it with "40|100". Both billboard scripts read it; -a / -z override it.
+  chart_number: '\d{0,2}[05]'
   # a track whose Grouping tag is also a chart name also counts ("Billboard Hot 100 2023" on a track whose
   # album is "SOS"), so it keeps its real album and is its own original. false: albums only.
   grouping_tag: true

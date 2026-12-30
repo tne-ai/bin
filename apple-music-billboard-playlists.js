@@ -52,17 +52,16 @@ function bbGroupName(album, pc, tagYear) {
   return y ? (pc.year_name || 'Billboard {size} {year}').replace('{year}', y).replace('{size}', bbSize(album, pc)) : album;
 }
 
-// The chart size an album name holds: the first number of playlists.chart_sizes that stands alone in it.
-function bbSize(album, pc) {
-  var sizes = String(pc.chart_sizes || '40,100').split(',');
-  for (var i = 0; i < sizes.length; i++) if (new RegExp('\\b' + sizes[i].trim() + '\\b').test(album)) return sizes[i].trim();
-  return '';
+// The regex of a chart snapshot: "billboard", optional "hot", then the number of playlists.chart_number
+// (a regex: up to 3 digits ending in 0 or 5 unless set). The number is group 1.
+function bbAlbumRe(pc) {
+  return new RegExp('^billboard\\s+(?:hot\\s+)?(' + (pc.chart_number || '\\d{0,2}[05]') + ')\\b', 'i');
 }
 
-// The regex of a chart snapshot: "billboard", then any text, then one of playlists.chart_sizes.
-function bbAlbumRe(pc) {
-  var sizes = String(pc.chart_sizes || '40,100').split(',').map(function (n) { return n.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
-  return new RegExp('^billboard\\s+(?:hot\\s+)?(?:' + sizes.join('|') + ')\\b', 'i');
+// The chart size an album name holds: the number after "Billboard", or '' when it is not a chart.
+function bbSize(album, pc) {
+  var m = bbAlbumRe(pc).exec(album);
+  return m ? m[1] : '';
 }
 
 // Plan the playlists. tracks carry _c (classify), local and ext (from scan); pos maps id to
@@ -141,11 +140,12 @@ function bbSelftest(cfg) {
   if (yl !== 'Billboard 100 2012:3') bad.push('one composite per year, a song once in it: ' + yl);
   if (y.rows.length !== 6) bad.push('every snapshot track still has a row: ' + (y.rows.length - 1));
   var sz = bbPlan([T(20, 'A', 'Billboard 40 2012-02-04', 'MPEG audio file', 'unknown'), T(21, 'B', 'Billboard 100 2012-02-04', 'MPEG audio file', 'unknown')],
-    Object.assign({}, cfg, { playlists: { group_by: 'year', year_name: 'Billboard {size} {year}', chart_sizes: '40,100' } }), bbAlbumRe({ chart_sizes: '40,100' }), {});
+    Object.assign({}, cfg, { playlists: { group_by: 'year', year_name: 'Billboard {size} {year}', chart_number: '40|100' } }), bbAlbumRe({ chart_number: '40|100' }), {});
   var szl = sz.lists.map(function (l) { return l.name; }).sort().join('|');
   if (szl !== 'Billboard 100 2012|Billboard 40 2012') bad.push('each chart size has its own year composite: ' + szl);
-  if (bbAlbumRe({ chart_sizes: '40,100' }).test('Billboard 200 2012')) bad.push('a size outside chart_sizes is not a chart');
-  if (bbAlbumRe({ chart_sizes: '40,100' }).test('Billboard Top 40 2012') || !bbAlbumRe({ chart_sizes: '40,100' }).test('Billboard Hot 100 2012')) bad.push('the number follows Billboard, Hot allowed');
+  if (!bbAlbumRe({}).test('Billboard 200 2012') || !bbAlbumRe({}).test('Billboard 125 2008') || bbAlbumRe({}).test('Billboard 123 2012') || bbAlbumRe({}).test('Billboard 1985')) bad.push('by default a chart number is up to 3 digits ending in 0 or 5');
+  if (bbAlbumRe({ chart_number: '40|100' }).test('Billboard 200 2012')) bad.push('chart_number narrows the charts');
+  if (bbAlbumRe({}).test('Billboard Top 40 2012') || !bbAlbumRe({}).test('Billboard Hot 100 2012')) bad.push('the number follows Billboard, Hot allowed');
   var odd = bbPlan([T(7, 'X', 'Billboard Top Hits', 'MPEG audio file', 'unknown')], Object.assign({}, cfg, { playlists: { group_by: 'year' } }), /^billboard/i, {});
   if (odd.lists[0].name !== 'Billboard Top Hits') bad.push('an album with no year keeps its own playlist: ' + odd.lists[0].name);
   var tagged = bbPlan([T(8, 'Y', 'Billboard Hot 100 Singles Char', 'MPEG audio file', 'unknown'), T(9, 'Z', 'Billboard Hot 100', 'MPEG audio file', 'unknown')],

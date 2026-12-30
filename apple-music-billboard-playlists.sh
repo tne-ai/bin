@@ -46,7 +46,7 @@ while getopts "hdvnfa:c:l:o:r:" opt; do
 			        -v verbose $($VERBOSE && echo "off" || echo "on")
 			        -n dry run: write the CSV report only (default)
 			        -f force: back up the library, then make the playlists
-			        -a album regex that marks a snapshot, case-insensitive (default: built from playlists.chart_sizes in the rules table, Billboard 40 or 100)
+			        -a album regex that marks a snapshot, case-insensitive (default: built from playlists.chart_number in the rules table, Billboard plus a round number)
 			        -c name already taken: skip, prefix or replace (default: playlists.on_collision in the rules table, skip)
 			        -l max new playlists per run (default: $LIMIT)
 			        -o write the CSV report to this file (default: stdout)

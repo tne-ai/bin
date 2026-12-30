@@ -8,16 +8,17 @@
   hits and drops its "no album" results, so a better match is not hidden by an old miss.
 - `billboard-mp3-grouping.py` lookup matches the lead artist of "X & Y", "X Featuring Y" and "X, Y" (iTunes lists
   only the lead) and retries once with title and artist swapped. A failed lookup is still not cached.
-- A chart album is "Billboard" then a number from `playlists.chart_sizes` (optionally after "Hot"), so
-  "Billboard Top 40" or "Billboard 200" are not charts. It was any text before the number.
+- A chart album is "Billboard" then a round number (up to 3 digits ending in 0 or 5, so 40, 100, 125 or 200) set by
+  `playlists.chart_number`, a regex. It replaces `playlists.chart_sizes`. "Billboard Top 40", "Billboard 123" and
+  "Billboard 1985" are not charts. Narrow it with `-z "40|100"`.
 - Docs: the entries that show "Continuous" in the Time column are not all unloaded. The Apple Music
   ones are downloaded `.movpkg` streams and are never deleted.
 
 ### Added
 
-- `playlists.chart_sizes` is now the one setting for which albums are charts, in both billboard scripts. It replaces
+- `playlists.chart_number` is now the one setting for which albums are charts, in both billboard scripts. It replaces
   `playlists.album_re`, and `year_name` takes `{size}` so a Billboard 40 year never merges into the Billboard 100 one.
-- `billboard-mp3-grouping.py` takes the chart sizes from `playlists.chart_sizes` (default `40,100`, flag `-z`),
+- `billboard-mp3-grouping.py` takes the chart number regex from `playlists.chart_number` (flag `-z`),
   so "Billboard 40 ..." folders are tagged as well as "Billboard 100 ...". `-a` still takes a full regex.
 - `billboard-mp3-grouping.py` also reads and writes M4A files (the `\xa9grp` and `\xa9alb` atoms), with the
   same backup, check, rollback and `-R` restore. FLAC and AIFF are not handled: none are on the share.
