@@ -56,8 +56,9 @@ SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
 OPTIND=1
+OPENCLAW="${OPENCLAW:-false}"
 export FLAGS="${FLAGS:-""}"
-while getopts "hdvxf" opt; do
+while getopts "hdvxfo" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -69,6 +70,7 @@ while getopts "hdvxf" opt; do
 				   -v $(! $VERBOSE || echo "not ")verbose
 			           -x $(! $EXTRAS || echo "no ")extras like Comfy etc
 			           -f $(! $FORCE || echo "no ")force update of JSON config files
+			           -o $(! $OPENCLAW || echo "no ")install OpenClaw (off by default)
 				environment:
 				           INSTALL_CLAUDE_ACTIONS=no|yes  disable (default) or enable+token the claude*.yml workflows
 				           CLAUDE_ACTIONS_DRY_RUN=yes|no  yes (default) only lists what would change
@@ -91,6 +93,9 @@ while getopts "hdvxf" opt; do
 		;;
 	f)
 		FORCE="$($FORCE && echo false || echo true)"
+		;;
+	o)
+		OPENCLAW="$($OPENCLAW && echo false || echo true)"
 		;;
 	*)
 		echo "no flag -$opt"
@@ -1011,8 +1016,11 @@ fi
 log_verbose "verify Claude Max login (user runs: claude /login)"
 # ANTHROPIC_API_KEY vs ANTHROPIC_MAX is managed by install-1password.sh OP_API_DISABLE map.
 
-log_verbose "install OpenClaw bridge with Claude Code"
-"$BIN_DIR/install-openclaw.sh"
+# OpenClaw is no longer installed by default; opt in with -o
+if $OPENCLAW; then
+	log_verbose "install OpenClaw bridge with Claude Code"
+	"$BIN_DIR/install-openclaw.sh"
+fi
 
 # log_verbose "install Jupyter so open-webui can run code there (deprecated 2026-06-16)"
 # "$BIN_DIR/install-jupyter.sh"

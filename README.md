@@ -547,7 +547,8 @@ Copies ssh and prebuild scripts for each agent.
 
 ### `install-ai.sh`
 
-Installs desktop AI tools.
+Installs desktop AI tools. OpenClaw is not installed by default; pass `-o` to
+install it with `install-openclaw.sh`.
 
 ### `install-android-tools.sh`
 
