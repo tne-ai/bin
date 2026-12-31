@@ -1168,6 +1168,11 @@ if command -v claude &>/dev/null; then
 	fi
 
 	claude plugin install tne@tne-ai-tne-plugins 2>/dev/null || log_verbose "tne plugin may already be installed"
+
+	# Dev layer of permission rules (r-cto-dev205): only at install tier max.
+	if declare -F install_tier_at_least >/dev/null && install_tier_at_least max; then
+		"$SCRIPT_DIR/install-claude-dev-permissions.sh" ${FLAGS:+"$FLAGS"} || log_verbose "dev permissions not applied"
+	fi
 else
 	log_verbose "claude CLI not found; skipping marketplace and plugin installs"
 fi

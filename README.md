@@ -76,6 +76,12 @@ The helpers (`install_tier_set`, `install_tier_at_least`) live in `lib/lib-insta
 The design and the `max` risk are in `lib/plans/2026-12-26-install-tiers.md`, under the
 rule `r-cto-dev216-install-tiers`.
 
+At tier `max`, `install-ai.sh` also runs `install-claude-dev-permissions.sh`. It appends the dev
+layer of Claude Code permission rules in `config/claude-dev-permissions.json` (branch pushes
+and draft PRs, never `main`, force or `--admin`) to `~/.claude/settings.json`. It uses append
+mode in the tne plugin's `cai-settings-ensure.py` (tne-plugins PR 6745), so your own rules
+stay. Layers are described in `r-cto-dev205-claude-permissions`. Use `-n` for a dry run.
+
 ### What lives where
 
 | Layer         | Location           | Contains                                             |
