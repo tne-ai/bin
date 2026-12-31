@@ -570,6 +570,14 @@ Installs asdf for managing multiple runtime versions.
 
 Installs the Auth0 CLI.
 
+### `install-aws.sh`
+
+Installs the AWS CLI, CDK and s3cmd. On a Mac it also installs the AWS VPN Client cask and imports the
+"TNE Dev" profile from the 1Password Document named by `VPN_OVPN_ITEM` in `src/.envrc`. In a terminal
+(or with `-c`) it then connects the VPN with Brave as the default browser, restores your previous
+default, runs `aws sso login` and exports the credentials. Repeat `aws sso login` every session. See
+`plans/2026-12-29-aws-vpn-sso.md`.
+
 ### `install-aws-config.sh`
 
 Configures AWS credentials and settings.

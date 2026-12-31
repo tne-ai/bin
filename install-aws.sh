@@ -11,15 +11,17 @@ SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 OPTIND=1
 DOWNLOAD="${DOWNLOAD:-false}"
 APT_INSTALL=${APT_INSTALL:-false}
+VPN_CONNECT="${VPN_CONNECT:-$([[ -t 0 ]] && echo true || echo false)}"
 VERBOSE="${VERBOSE:-false}"
 DEBUGGING="${DEBUGGING:-false}"
-while getopts "hdvbf" opt; do
+while getopts "hdvbfc" opt; do
 	case "$opt" in
 	h)
 		echo "$SCRIPTNAME: install aws"
 		echo "flags: -d : debug, -v : verbose, -h :help"
 		echo "       -b use deprecated apt-get installer (default: $APT_INSTALL)"
 		echo "  	 -f download directly from AWS (default: $DOWNLOAD)"
+		echo "       -c connect the VPN: Brave as default browser for SAML login (default: $VPN_CONNECT, on in a terminal)"
 		exit 0
 		;;
 	d)
@@ -39,6 +41,9 @@ while getopts "hdvbf" opt; do
 	f)
 		DOWNLOAD=true
 		;;
+	c)
+		VPN_CONNECT=true
+		;;
 	*)
 		echo "no -$opt" >&2
 		;;
@@ -57,6 +62,78 @@ PACKAGE+=(
 	aws-cdk
 	s3cmd
 )
+
+# AWS Client VPN desktop app (Mac cask; the package_install below exits early on success)
+if in_os mac; then
+	log_verbose "installing AWS VPN Client cask"
+	if ! cask_install aws-vpn-client; then
+		log_warning "aws-vpn-client cask did not install"
+	fi
+	# import the 1Password .ovpn as a profile; names come from src/.envrc (VPN_*)
+	VPN_OVPN_ITEM="${VPN_OVPN_ITEM:-${VPN_HOSTER:-Amazon AWS} ${VPN_ORG:-tne.ai} VPN Credential}"
+	VPN_PROFILE="${VPN_PROFILE:-TNE Dev}"
+	VPN_DIR="$HOME/.config/AWSVPNClient"
+	VPN_OVPN="$VPN_DIR/OpenVpnConfigs/${VPN_PROFILE// /-}"
+	VPN_JSON="$VPN_DIR/ConnectionProfiles"
+	if ! command -v op >/dev/null || ! command -v jq >/dev/null; then
+		log_warning "need op and jq to import VPN profile $VPN_PROFILE"
+	elif [[ -e $VPN_JSON ]] && jq -e --arg n "$VPN_PROFILE" '.ConnectionProfiles[]?|select(.ProfileName==$n)' "$VPN_JSON" >/dev/null; then
+		log_verbose "VPN profile $VPN_PROFILE already imported"
+	else
+		log_verbose "importing VPN profile $VPN_PROFILE from 1Password item $VPN_OVPN_ITEM"
+		mkdir -p "$VPN_DIR/OpenVpnConfigs"
+		if op document get "$VPN_OVPN_ITEM" --out-file "$VPN_OVPN" --force; then
+			# endpoint id and region come from the remote line cvpn-endpoint-ID.prod.clientvpn.REGION.amazonaws.com
+			host=$(awk '$1=="remote"{print $2; exit}' "$VPN_OVPN")
+			endpoint=${host%%.*}
+			region=$(cut -d. -f4 <<<"$host")
+			# auth-federate means SAML (FederatedAuthType 1)
+			federated=0
+			if grep -q '^auth-federate' "$VPN_OVPN"; then federated=1; fi
+			[[ -e $VPN_JSON ]] || echo '{"Version":"1","LastSelectedProfileIndex":0,"ConnectionProfiles":[]}' >"$VPN_JSON"
+			tmp=$(mktemp)
+			jq --arg n "$VPN_PROFILE" --arg p "$VPN_OVPN" --arg e "$endpoint" --arg r "$region" --argjson f "$federated" \
+				'.ConnectionProfiles += [{ProfileName:$n,OvpnConfigFilePath:$p,CvpnEndpointId:$e,CvpnEndpointRegion:$r,CompatibilityVersion:"2",FederatedAuthType:$f}]' \
+				"$VPN_JSON" >"$tmp" && mv "$tmp" "$VPN_JSON"
+			log_verbose "imported VPN profile $VPN_PROFILE"
+		else
+			log_warning "could not read 1Password item $VPN_OVPN_ITEM"
+		fi
+	fi
+	# only the VPN SAML login needs Brave: switch if needed, restore as soon as the VPN is up
+	if $VPN_CONNECT && [[ -d "/Applications/AWS VPN Client" ]]; then
+		if ! command -v defaultbrowser >/dev/null; then brew install defaultbrowser; fi
+		# the default is marked with a * in the list; with none marked macOS is using Safari
+		previous=$(defaultbrowser | sed -n 's/^\* //p')
+		previous=${previous:-safari}
+		if [[ $previous != browser ]]; then # defaultbrowser calls Brave "browser"
+			log_verbose "default browser is $previous, switching to Brave (macOS asks to confirm)"
+			trap 'defaultbrowser "$previous"' EXIT
+			defaultbrowser browser
+		fi
+		open -a "AWS VPN Client"
+		read -r -p "Connect to $VPN_PROFILE and sign in with Brave, then press Enter to restore $previous: " _
+		if [[ $previous != browser ]]; then
+			defaultbrowser "$previous"
+			trap - EXIT
+		fi
+
+		# SSO login uses whatever the default browser is again
+		log_message "aws sso login must be run every session: the token expires, so repeat it whenever AWS calls start failing"
+		sso_session=$(awk '/^\[sso-session /{gsub(/\]/,"",$2); print $2; exit}' "$HOME/.aws/config" 2>/dev/null || true)
+		if [[ -n ${AWS_PROFILE:-} ]]; then
+			aws sso login --profile "$AWS_PROFILE" || log_warning "aws sso login failed"
+		elif [[ -n $sso_session ]]; then
+			aws sso login --sso-session "$sso_session" || log_warning "aws sso login failed"
+		else
+			log_warning "no sso-session in ~/.aws/config; run aws configure sso first"
+		fi
+		# a script cannot export into the calling shell, so this only covers the rest of this run
+		eval "$(aws configure export-credentials --format env)" || log_warning "could not export SSO credentials"
+		# shellcheck disable=SC2016 # the command is shown literally, not expanded
+		log_message 'to use the SSO credentials in your own shell run: eval "$(aws configure export-credentials --format env)"'
+	fi
+fi
 
 log_verbose "Installing ${PACKAGE[*]}"
 if package_install "${PACKAGE[@]}"; then
