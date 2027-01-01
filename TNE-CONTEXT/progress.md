@@ -1902,3 +1902,4 @@ Moved the application-tier rule under cto, dropped deprecated o-_ and u-_ wordin
 - _(bugfix | 2026-12-29)_ **cto-dev11 merge Phase 4b CHANGELOG entry formatted and retried through hooks, tne-plugins PR #6728** (task #95, Phase 4b CHANGELOG fix)
 - _(change | 2026-12-30)_ **lib workflows and pre-commit synced into tne-plugins keeping plugin-specific CI gates** (task #114, lib workflow sync)
 - _(change | 2026-12-31)_ **Rule-layers ADR amended to two kinds, r- principle and c- constraint, tne-plugins draft PR #6709 (rule-layers taxonomy ADR)** (task #115)
+- _(bugfix | 2026-12-29)_ **Makefile calls git-submodule.sh pull since the old script is gone, src PR #265** (task #52)
