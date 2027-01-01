@@ -1897,3 +1897,8 @@ Moved the application-tier rule under cto, dropped deprecated o-_ and u-_ wordin
 - _(change | 2026-12-26)_ **Claude GitHub workflows disabled (renamed .yml.disabled) in lib baseline, bin and src; tne-plugins via #6720** (task #26)
 - _(change | 2026-12-26)_ **Four OOD ACL rules merged into r-cai-arch-invoke-acl** (task #48)
 - _(feature | 2026-12-28)_ **git-hygiene.sh step verifies pre-commit hooks are installed (r-cto-dev181), bin #22** (task #94)
+- _(change | 2026-12-22)_ **bin TNE-CONTEXT files updated** (task #4, bin TNE-CONTEXT update)
+- _(change | 2026-12-30)_ **TNE-CONTEXT progress, decisionLog and devPrompts updated through a worktree, worktrees cleaned up** (task #91)
+- _(bugfix | 2026-12-29)_ **cto-dev11 merge Phase 4b CHANGELOG entry formatted and retried through hooks, tne-plugins PR #6728** (task #95, Phase 4b CHANGELOG fix)
+- _(change | 2026-12-30)_ **lib workflows and pre-commit synced into tne-plugins keeping plugin-specific CI gates** (task #114, lib workflow sync)
+- _(change | 2026-12-31)_ **Rule-layers ADR amended to two kinds, r- principle and c- constraint, tne-plugins draft PR #6709 (rule-layers taxonomy ADR)** (task #115)
