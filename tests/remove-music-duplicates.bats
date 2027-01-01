@@ -351,3 +351,18 @@ STUB
 	[ "$status" -eq 0 ]
 	[[ "$output" != *'101'* ]]
 }
+
+# bats test_tags=unit
+@test "remove-music-duplicates.js: a keeper that is no longer usable is skipped and the run goes on; a failed delete stops it" {
+	[[ "$(uname -s)" == "Darwin" ]] || skip "macOS only (osascript)"
+	command -v yq >/dev/null || skip "yq needed"
+	yq -o=json "$SRC_DIR/remove-music-duplicates.yaml" >"$T/rules.json"
+	run osascript -l JavaScript "$SRC_DIR/remove-music-duplicates.js" selftest "$T/rules.json"
+	[ "$status" -eq 0 ]
+	# 20's keeper became a subscription track: 20 is skipped, 10 and 30 are deleted
+	[[ "$output" == *'"skipGoesOn":{"done":2,"skipped":1,"statuses":["deleted","skipped","deleted"]}'* ]]
+	# with a limit of 2 the skipped row does not use one up: 10 and 30 go, 40 is left for the next run
+	[[ "$output" == *'"limitCountsDeletes":{"done":2,"skipped":1,"statuses":["deleted","skipped","deleted"]}'* ]]
+	# a delete that does not take effect stops the run at once: 40 is never tried
+	[[ "$output" == *'"failureStops":{"done":1,"skipped":0,"statuses":["deleted","failed"]}'* ]]
+}

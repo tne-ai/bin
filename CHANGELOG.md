@@ -8,6 +8,9 @@
 
 ### Changed
 
+- `remove-music-duplicates.js` skips a row whose keeper is no longer usable (for example it became a subscription
+  track) and goes on, instead of stopping the whole run. The row is logged as `skipped`, and a skip does not use up
+  the `-l` limit. A delete that does not take effect still stops the run at once.
 - Removed `TNE-CONTEXT/devPrompts.md`. claude-mem and the Claude Code transcripts record prompts, and a git-tracked prompt log could leak personal data. Task #98 tracks the rest of the fleet.
 - `billboard-mp3-grouping.py` cleans the title before the lookup: guest text ("Feat. X", "(feat X)"), an "Artist - "
   prefix and a (CDQ) tag are dropped, and `$` reads as `s`. When "title artist" finds nothing it searches the title
