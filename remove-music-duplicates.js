@@ -451,6 +451,7 @@ function selftest(cfg) {
                           ghosts: r.rows.filter(function (x) { return x[1] === 'ghost'; }).map(function (x) { return x[13]; }).sort(function (a, b) { return a - b; }),
                           dead: r.dead,
                           warns: r.warnings.map(function (w) { return w.id; }).sort(function (a, b) { return a - b; }),
+                          apply: applySelftest(cfg),
                           losers: r.losers.sort(function (a, b) { return a - b; }), groups: r.groups.length, spot: spot.length,
                           spotKeepsFirst: spot.every(function (g) { return g.indexOf('KEEP') === 0; }) });
 }
@@ -492,6 +493,79 @@ function verify(lib, cfg, onlyArtist, onlyAlbum, keptIds, expectedLeft) {
          (missing.length ? '; missing ids ' + missing.join(' ') : '');
 }
 
+// Delete the losers, at most `limit` of them. Per track: (1) the keeper must still be in the library,
+// (2) the keeper must still be usable, (3) trash the file and delete the entry, (4) the entry must be
+// gone and the keeper present. A keeper that is no longer usable is found before anything changes, so
+// that row is logged as skipped and the run goes on; it does not count against the limit. Any failure
+// after a change has started stops the run so it can be inspected. `waits` is how many half-seconds to
+// wait for a cloud-only entry to leave the library. The log holds id, status, path, name, keeper id and
+// the keeper's kind and cloud status.
+function applyLosers(Music, lib, p, cfg, limit, waits) {
+  var log = ['id,status,path,name,keeper,keeper_kind,keeper_cloud'], done = 0, skipped = 0, keptIds = [];
+  var inLib = function (id) { return lib.tracks.whose({ id: id }).length > 0; };
+  for (var j = 0; j < p.losers.length && done < limit; j++) {
+    var id = p.losers[j], kp = p.keeperOf[id], ref = lib.tracks.byId(id), where = '', title = '', st, skip = false;
+    try { where = String(ref.location()); } catch (e) { where = 'cloud-only'; }
+    try { title = String(ref.name()); } catch (e) { title = ''; }
+    try {
+      if (!inLib(kp.id)) throw new Error('keeper ' + kp.id + ' missing before delete');
+      // the keeper's state can change after the plan was made: re-read it, and skip the row if it is greyed out now
+      var kref = lib.tracks.byId(kp.id), kcloud = String(kref.cloudStatus());
+      if (!eligible(Object.assign({}, kp, { cloud: kcloud, enabled: kref.enabled() }), cfg)) {
+        skip = true;
+        throw new Error('keeper ' + kp.id + ' is no longer usable (cloud status ' + kcloud + ')');
+      }
+      // trash the file ourselves (recoverable) so Music has no "move to Trash?" prompt to ask
+      if (where !== 'cloud-only' && !$.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError(
+            $.NSURL.fileURLWithPath(where.replace(/^file:\/\//, '')), null, $()))
+        throw new Error('could not trash file');
+      Music.delete(ref);
+      // cloud-only entries leave the library a moment after the call returns: wait before failing
+      for (var w = 0; w < waits && inLib(id); w++) delay(0.5);
+      if (inLib(id)) throw new Error('entry still present after delete');
+      if (!inLib(kp.id)) throw new Error('keeper ' + kp.id + ' missing after delete');
+      done++; keptIds.push(kp.id); st = 'deleted';
+    } catch (e) { st = (skip ? 'skipped: ' : 'failed: ') + e.message; }
+    log.push([id, st, where, title, kp.id, kp.kind, kp.cloud].map(csvCell).join(','));
+    if (skip) { skipped++; continue; }
+    if (st !== 'deleted') break;   // stop at the first failure so it can be inspected
+  }
+  return { log: log, done: done, skipped: skipped, keptIds: keptIds };
+}
+
+// A library of a few tracks in memory, for the selftest: no Music.app needed. `cloud` maps a track
+// id to its cloud status and `stuck` lists ids that Music.delete does not remove.
+function fakeLibrary(ids, cloud, stuck) {
+  var store = {};
+  ids.forEach(function (id) { store[id] = true; });
+  var refOf = function (id) {
+    return { id: id, name: function () { return 'Song ' + id; },
+             location: function () { throw new Error('cloud-only'); },
+             cloudStatus: function () { return cloud[id] || 'matched'; }, enabled: function () { return true; } };
+  };
+  return {
+    Music: { delete: function (ref) { if (stuck.indexOf(ref.id) < 0) delete store[ref.id]; } },
+    lib: { tracks: { whose: function (q) { return store[q.id] ? [q.id] : []; }, byId: refOf } }
+  };
+}
+
+function applySelftest(cfg) {
+  var keeper = function (id, cloud) { return { id: id, kind: 'AAC audio file', cloud: cloud, local: false, ext: '' }; };
+  var statuses = function (res) { return res.log.slice(1).map(function (l) { return l.split(',')[1].replace(/"/g, '').split(':')[0]; }); };
+  // 10 and 30 have a usable keeper, 20's keeper became a subscription track: 20 is skipped and 30 still goes
+  var f = fakeLibrary([1, 2, 10, 20, 30], { 2: 'subscription' }, []);
+  var a = applyLosers(f.Music, f.lib, { losers: [10, 20, 30], keeperOf: { 10: keeper(1, 'matched'), 20: keeper(2, 'matched'), 30: keeper(1, 'matched') } }, cfg, 5, 0);
+  // the limit counts deletes only: a skipped row does not use one up
+  var g = fakeLibrary([1, 2, 10, 20, 30, 40], { 2: 'subscription' }, []);
+  var b = applyLosers(g.Music, g.lib, { losers: [10, 20, 30, 40], keeperOf: { 10: keeper(1, 'matched'), 20: keeper(2, 'matched'), 30: keeper(1, 'matched'), 40: keeper(1, 'matched') } }, cfg, 2, 0);
+  // a delete that does not take effect stops the run: 40 is never attempted
+  var h = fakeLibrary([1, 10, 20, 40], {}, [20]);
+  var c = applyLosers(h.Music, h.lib, { losers: [10, 20, 40], keeperOf: { 10: keeper(1, 'matched'), 20: keeper(1, 'matched'), 40: keeper(1, 'matched') } }, cfg, 5, 0);
+  return { skipGoesOn: { done: a.done, skipped: a.skipped, statuses: statuses(a) },
+           limitCountsDeletes: { done: b.done, skipped: b.skipped, statuses: statuses(b) },
+           failureStops: { done: c.done, skipped: c.skipped, statuses: statuses(c) } };
+}
+
 function run(argv) {
   var mode = argv[0] || 'report';
   if (['report', 'apply', 'kinds', 'selftest'].indexOf(mode) < 0) return 'mode must be report, apply, kinds or selftest';
@@ -524,41 +598,13 @@ function run(argv) {
            spotCheck(p.groups, spot).join('\n\n');
   }
   if (mode === 'apply') {
-    var n = Math.min(limit, p.losers.length);
-    // Keeper validation loop. Per track: (1) the keeper must still be in the library,
-    // (2) trash the file and delete the entry, (3) the entry must be gone and the keeper present.
-    // The log holds id, status, path, name, keeper id and the keeper's kind and cloud status.
-    var log = ['id,status,path,name,keeper,keeper_kind,keeper_cloud'], done = 0, keptIds = [];
-    var inLib = function (id) { return lib.tracks.whose({ id: id }).length > 0; };
-    for (var j = 0; j < n; j++) {
-      var id = p.losers[j], kp = p.keeperOf[id], ref = lib.tracks.byId(id), where = '', title = '', st;
-      try { where = String(ref.location()); } catch (e) { where = 'cloud-only'; }
-      try { title = String(ref.name()); } catch (e) { title = ''; }
-      try {
-        if (!inLib(kp.id)) throw new Error('keeper ' + kp.id + ' missing before delete');
-        // the keeper's state can change after the plan was made: re-read it and stop if it is greyed out now
-        var kref = lib.tracks.byId(kp.id), kcloud = String(kref.cloudStatus());
-        if (!eligible(Object.assign({}, kp, { cloud: kcloud, enabled: kref.enabled() }), cfg))
-          throw new Error('keeper ' + kp.id + ' is no longer usable (cloud status ' + kcloud + ')');
-        // trash the file ourselves (recoverable) so Music has no "move to Trash?" prompt to ask
-        if (where !== 'cloud-only' && !$.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError(
-              $.NSURL.fileURLWithPath(where.replace(/^file:\/\//, '')), null, $()))
-          throw new Error('could not trash file');
-        Music.delete(ref);
-        // cloud-only entries leave the library a moment after the call returns: wait before failing
-        for (var w = 0; w < 10 && inLib(id); w++) delay(0.5);
-        if (inLib(id)) throw new Error('entry still present after delete');
-        if (!inLib(kp.id)) throw new Error('keeper ' + kp.id + ' missing after delete');
-        done++; keptIds.push(kp.id); st = 'deleted';
-      } catch (e) { st = 'failed: ' + e.message; }
-      log.push([id, st, where, title, kp.id, kp.kind, kp.cloud].map(csvCell).join(','));
-      if (st !== 'deleted') break;   // stop at the first failure so it can be inspected
-    }
+    var res = applyLosers(Music, lib, p, cfg, limit, 10);
     var logPath = out.replace(/\.csv$/, '') + '-deleted.csv';
-    $(log.join('\n') + '\n').writeToFileAtomicallyEncodingError(logPath, true, $.NSUTF8StringEncoding, null);
-    msg += '\ndeleted ' + done + ' of ' + p.losers.length + ' (limit ' + limit + '); log ' + logPath +
-           '; re-run to continue';
-    if (argv[8] !== '0') msg += '\n' + verify(lib, cfg, onlyArtist, onlyAlbum, keptIds, p.losers.length - done);
+    $(res.log.join('\n') + '\n').writeToFileAtomicallyEncodingError(logPath, true, $.NSUTF8StringEncoding, null);
+    msg += '\ndeleted ' + res.done + ' of ' + p.losers.length + ' (limit ' + limit + ')' +
+           (res.skipped ? '; skipped ' + res.skipped + ' whose keeper is no longer usable (status skipped in the log)' : '') +
+           '; log ' + logPath + '; re-run to continue';
+    if (argv[8] !== '0') msg += '\n' + verify(lib, cfg, onlyArtist, onlyAlbum, res.keptIds, p.losers.length - res.done);
   }
   return msg;
 }
