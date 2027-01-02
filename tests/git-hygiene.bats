@@ -211,3 +211,43 @@ EOS
 	grep -q 'pr close' "$LOG"
 	run ! grep -q 'head theirs' "$LOG"
 }
+
+@test "github-sweep -M deletes only merged-PR branches" {
+	cat >"$STUB/gh" <<EOS
+#!/usr/bin/env bash
+echo "\$*" >>"$LOG"
+case "\$*" in
+"api repos/org/r --jq .default_branch") echo main ;;
+"api --paginate repos/org/r/branches"*) printf 'main\tm0\nmerged-b\ts1\nclosed-ok\ts2\nzero\ts4\n' ;;
+"pr list"*) printf 'merged-b\tMERGED\t5\ts1\nclosed-ok\tCLOSED\t7\ts2\n' ;;
+"api repos/org/r/git/ref/pull/7/head"*) echo s2 ;;
+*compare*) echo 0 ;;
+esac
+exit 0
+EOS
+	run "$SRC_DIR/github-sweep.sh" -n -M -o branches org/r
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"would delete merged-b (merged in #5)"* ]]
+	[[ "$output" != *"would delete closed-ok"* ]]
+	[[ "$output" != *"would delete zero"* ]]
+	[[ "$output" == *"1 deletable"* ]]
+}
+
+@test "git-hygiene -r limits the branches step to one repo and fails on no match" {
+	umb="$BATS_TEST_TMPDIR/umb2"
+	mkdir -p "$umb" && git -C "$umb" init -q
+	git -C "$umb" remote add origin https://github.com/tne-ai/umb-test.git
+	printf '[submodule "lib"]\n\tpath = lib\n\turl = https://github.com/tne-ai/lib.git\n' >"$umb/.gitmodules"
+	cat >"$STUB/gh" <<EOS
+#!/usr/bin/env bash
+echo "\$*" >>"$LOG"
+exit 0
+EOS
+	run "$SRC_DIR/git-hygiene.sh" -n -M -r tne-ai/lib -C "$umb" branches
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"tne-ai/lib"* ]]
+	[[ "$output" != *"umb-test"* ]]
+	run "$SRC_DIR/git-hygiene.sh" -n -r tne-ai/nope -C "$umb" branches
+	[ "$status" -ne 0 ]
+	[[ "$output" == *"no owned repo matches"* ]]
+}
