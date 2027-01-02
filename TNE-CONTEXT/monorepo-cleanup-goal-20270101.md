@@ -36,8 +36,8 @@ user's approval for the unattended `-f` run.
 causes lost text (the salvage of 2026-12-31 recovered about 2,300 lines) and
 makes every hygiene tool noisy.
 
-**Time-bound.** Due 2027-01-31, with checkpoints on 2027-01-08 (phases 1 to 3),
-2027-01-15 (phases 4 to 5) and 2027-01-22 (phase 6). Automation planning starts
+**Time-bound.** Due today, 2027-01-01 (the user changed the date from 2027-01-31). Phases that wait on other sessions are marked
+"blocked on owner" in the report, not skipped. Automation planning starts
 when the measures are met.
 
 ## Plan
@@ -88,7 +88,6 @@ mechanism per concern.
 
 ## Open questions for the user
 
-1. Due date 2027-01-31 and the table of targets: accept or change.
-2. The 5 unknown umb worktrees: ask by message, or leave them until idle for
-   30 days.
+1. Due date: decided, today (2027-01-01); targets accepted.
+2. The 5 unknown umb worktrees: decided, find the owners, message them to save and close their own (sent 2027-01-01).
 3. The first unattended `-f` run on remotes (phase 4), after the dry run.
