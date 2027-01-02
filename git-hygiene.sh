@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-## git-hygiene.sh -- keep the whole repo tree clean: submodules, hooks, pre-commit, dependabot, baseline, pointers, branches
+## git-hygiene.sh -- keep the whole repo tree clean: submodules, hooks, dirty, pre-commit, dependabot, baseline, pointers, branches
 ##
 ## usage: git-hygiene.sh [-h] [-d] [-v] [-n] [-f] [-C umbrella] [step...]
 ##   -h  print this help
@@ -8,7 +8,7 @@
 ##   -n  dry run: report only (this is the DEFAULT)
 ##   -f  apply: open PRs, queue merges, install missing git hooks
 ##   -C  umbrella repo (default: the repo containing the current directory)
-##   step  any of: submodules hooks precommit dependabot baseline pointers branches (default: all, in that order)
+##   step  any of: submodules hooks dirty precommit dependabot baseline pointers branches (default: all, in that order)
 ##
 ## A thin orchestrator (r-cto-dev174): it composes git-submodule.sh,
 ## github-sweep.sh and bump-submodule-pointers.sh and adds the two missing
@@ -18,6 +18,9 @@
 ## except the hooks step, which only installs git hooks locally (r-cto-dev181):
 ## it reports repos whose pre-commit (and commit-msg or pre-push, when the
 ## config uses them) hook is missing, and runs pre-commit install only under -f.
+## The dirty step (r-cai-ethos16) only reports: it lists each repo whose
+## checkout on the default branch has uncommitted files, because all edits
+## belong in a worktree. It never cleans, stashes or moves anything, even under -f.
 ## The branches step (github-sweep.sh) deletes merged remote branches and closes
 ## stale Dependabot PRs with -f; it only reports unmerged stale branches.
 ## It never pushes to main, never uses --admin, bypass variables or force-push.
@@ -53,7 +56,7 @@ while getopts "hdvnfC:" opt; do
 done
 shift $((OPTIND - 1))
 STEPS=("$@")
-[[ ${#STEPS[@]} -gt 0 ]] || STEPS=(submodules hooks precommit dependabot baseline pointers branches)
+[[ ${#STEPS[@]} -gt 0 ]] || STEPS=(submodules hooks dirty precommit dependabot baseline pointers branches)
 
 say() { printf '%s\n' "$*" >&2; }
 die() {
@@ -178,6 +181,22 @@ step_hooks() {
 	[[ $n -gt 0 ]] || say "  clean"
 }
 
+# step_dirty -- r-cai-ethos16: the checkout on the default branch must stay clean, edits go through a worktree.
+# Report only: a person decides what to keep, so nothing is cleaned, stashed or moved.
+step_dirty() {
+	local path slug branch trunk n total=0
+	while read -r path slug; do
+		branch=$(git -C "$path" symbolic-ref --short HEAD 2>/dev/null) || continue
+		trunk=$(git -C "$path" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||' || true)
+		[[ "$branch" == "${trunk:-main}" ]] || continue
+		n=$(git -C "$path" status --porcelain | wc -l | tr -d ' ')
+		[[ "$n" -gt 0 ]] || continue
+		total=$((total + 1))
+		say "  $slug: $n uncommitted files on $branch (move them to a worktree; not changed)"
+	done < <(owned_repos)
+	[[ $total -gt 0 ]] || say "  clean"
+}
+
 step_precommit() {
 	local path slug
 	while read -r path slug; do
@@ -224,7 +243,7 @@ step_branches() {
 }
 
 for s in "${STEPS[@]}"; do
-	case "$s" in submodules | hooks | precommit | dependabot | baseline | pointers | branches) ;; *) die "unknown step: $s" ;; esac
+	case "$s" in submodules | hooks | dirty | precommit | dependabot | baseline | pointers | branches) ;; *) die "unknown step: $s" ;; esac
 	say "== $s"
 	"step_$s"
 done

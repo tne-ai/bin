@@ -211,3 +211,36 @@ EOS
 	grep -q 'pr close' "$LOG"
 	run ! grep -q 'head theirs' "$LOG"
 }
+
+# dirty step (r-cai-ethos16): report uncommitted files in a checkout on the default branch, never clean
+
+make_dirty_repo() {
+	make_repo
+	git -C "$REPO" -c user.email=t@example.com -c user.name=t commit -q --allow-empty -m init
+	git -C "$REPO" branch -M main
+}
+
+@test "git-hygiene dirty reports uncommitted files on main and changes nothing" {
+	make_dirty_repo
+	printf 'x\n' >"$REPO/note.md"
+	run "$SRC_DIR/git-hygiene.sh" -f -C "$REPO" dirty
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"hooks-test: 2 uncommitted files on main"* ]]
+	[ -f "$REPO/note.md" ]
+}
+
+@test "git-hygiene dirty is clean when main has no changes" {
+	make_dirty_repo
+	git -C "$REPO" add -A
+	git -C "$REPO" -c user.email=t@example.com -c user.name=t commit -q -m cfg
+	run "$SRC_DIR/git-hygiene.sh" -C "$REPO" dirty
+	[[ "$output" == *"clean"* ]]
+}
+
+@test "git-hygiene dirty ignores a dirty feature branch" {
+	make_dirty_repo
+	git -C "$REPO" checkout -q -b feat/x
+	printf 'x\n' >"$REPO/note.md"
+	run "$SRC_DIR/git-hygiene.sh" -C "$REPO" dirty
+	[[ "$output" == *"clean"* ]]
+}
