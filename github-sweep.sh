@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 ## github-sweep.sh -- sweep remote branches and Dependabot PRs on GitHub repos (r-cto-dev187)
 ##
-## usage: github-sweep.sh [-h] [-d] [-v] [-n] [-f] [-o part] [-P author] [-s days] [-p days] [-m policy] owner/repo...
+## usage: github-sweep.sh [-h] [-d] [-v] [-n] [-f] [-M] [-o part] [-P author] [-s days] [-p days] [-m policy] owner/repo...
 ##   -h  print this help
 ##   -d  debug (set -x)
 ##   -v  verbose
 ##   -n  dry run: report only (this is the DEFAULT)
 ##   -f  apply: delete merged branches, close stale PRs, queue merges
+##   -M  merged only: delete a branch only when its PR merged (keep closed-PR and zero-ahead)
 ##   -o  part: branches | prs | all (default all)
 ##   -P  author regex: open a PR for each no-PR branch by that author (see below)
 ##   -s  days without a commit before a branch counts as STALE (default 90)
@@ -42,12 +43,13 @@ STALE_DAYS=90
 PR_DAYS=30
 POLICY=minor
 AUTHOR=
+MERGED_ONLY=false
 
 usage() {
 	sed -n 's/^## \{0,1\}//p' "${BASH_SOURCE[0]}" | sed -n '1,/^$/p;/^usage/,/^$/p' | head -30
 }
 
-while getopts "hdvnfo:P:s:p:m:" opt; do
+while getopts "hdvnfMo:P:s:p:m:" opt; do
 	case "$opt" in
 	h)
 		usage
@@ -57,6 +59,7 @@ while getopts "hdvnfo:P:s:p:m:" opt; do
 	v) VERBOSE=true ;;
 	n) APPLY=false ;;
 	f) APPLY=true ;;
+	M) MERGED_ONLY=true ;;
 	o) PART="$OPTARG" ;;
 	P) AUTHOR="$OPTARG" ;;
 	s) STALE_DAYS="$OPTARG" ;;
@@ -161,6 +164,11 @@ sweep_branches() {
 				delete_branch "$slug" "$b" "merged in #$num"
 				continue
 			fi
+			if $MERGED_ONLY; then
+				keep=$((keep + 1))
+				log "  $slug: keep $b (PR #$num closed unmerged, -M)"
+				continue
+			fi
 			# closed unmerged: GitHub keeps the commits at refs/pull/N/head, so nothing is lost
 			oid=$(gh api "repos/$slug/git/ref/pull/$num/head" --jq .object.sha 2>/dev/null || true)
 			if [[ "$oid" == "$sha" ]]; then
@@ -170,7 +178,7 @@ sweep_branches() {
 			fi
 		fi
 		ahead=$(gh api "repos/$slug/compare/$default...$b" --jq .ahead_by 2>/dev/null || echo 1)
-		if [[ "$ahead" -eq 0 ]]; then
+		if [[ "$ahead" -eq 0 ]] && ! $MERGED_ONLY; then
 			delete=$((delete + 1))
 			delete_branch "$slug" "$b" "zero commits ahead"
 			continue

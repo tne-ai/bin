@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 ## git-hygiene.sh -- keep the whole repo tree clean: submodules, hooks, pre-commit, dependabot, baseline, pointers, branches
 ##
-## usage: git-hygiene.sh [-h] [-d] [-v] [-n] [-f] [-C umbrella] [step...]
+## usage: git-hygiene.sh [-h] [-d] [-v] [-n] [-f] [-M] [-r slug] [-C umbrella] [step...]
 ##   -h  print this help
 ##   -d  debug (set -x)
 ##   -v  verbose (pointers: list every commit)
 ##   -n  dry run: report only (this is the DEFAULT)
 ##   -f  apply: open PRs, queue merges, install missing git hooks
+##   -M  branches: delete only branches whose PR merged (keep closed-PR branches)
+##   -r  only this owner/repo slug (repeatable); default every owned repo
 ##   -C  umbrella repo (default: the repo containing the current directory)
 ##   step  any of: submodules hooks precommit dependabot baseline pointers branches (default: all, in that order)
 ##
@@ -29,12 +31,14 @@ APPLY=false
 VERBOSE=false
 UMBRELLA="."
 ORGS="${HYGIENE_ORGS:-tne-ai richtong}"
+MERGED_ONLY=false
+ONLY=()
 
 usage() {
 	sed -n 's/^## \{0,1\}//p' "${BASH_SOURCE[0]}" | sed -n '1,/^$/p;/^usage/,/^$/p' | head -30
 }
 
-while getopts "hdvnfC:" opt; do
+while getopts "hdvnfMr:C:" opt; do
 	case "$opt" in
 	h)
 		usage
@@ -44,6 +48,8 @@ while getopts "hdvnfC:" opt; do
 	v) VERBOSE=true ;;
 	n) APPLY=false ;;
 	f) APPLY=true ;;
+	M) MERGED_ONLY=true ;;
+	r) ONLY+=("$OPTARG") ;;
 	C) UMBRELLA="$OPTARG" ;;
 	*)
 		usage >&2
@@ -218,9 +224,19 @@ step_pointers() {
 # branches: delete merged remote branches, report stale ones, close stale Dependabot PRs
 step_branches() {
 	local slugs=() path slug sweep_mode=-n
+	local extra=()
 	while read -r path slug; do slugs+=("$slug"); done < <(owned_repos)
+	if [[ ${#ONLY[@]} -gt 0 ]]; then
+		local keep=() s o
+		for s in "${slugs[@]}"; do
+			for o in "${ONLY[@]}"; do [[ "$s" == "$o" ]] && keep+=("$s"); done
+		done
+		[[ ${#keep[@]} -gt 0 ]] || die "no owned repo matches -r: ${ONLY[*]}"
+		slugs=("${keep[@]}")
+	fi
 	$APPLY && sweep_mode=-f
-	"$SCRIPT_DIR/github-sweep.sh" -o branches "$sweep_mode" "${slugs[@]}"
+	$MERGED_ONLY && extra=(-M)
+	"$SCRIPT_DIR/github-sweep.sh" -o branches "$sweep_mode" ${extra[@]+"${extra[@]}"} "${slugs[@]}"
 }
 
 for s in "${STEPS[@]}"; do
